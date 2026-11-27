@@ -156,7 +156,7 @@
     ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 12; ctx.fillText(hl, W / 2, 170); ctx.shadowBlur = 0;
     ctx.font = '700 30px Inter, -apple-system, Helvetica, Arial, sans-serif'; ctx.fillStyle = '#b9b9c0';
     if ('letterSpacing' in ctx) ctx.letterSpacing = '1px';
-    ctx.fillText('ESTIMATED SHARE BY WEIGHT', W / 2, 228);
+    ctx.fillText(opt.subtitle || 'ESTIMATED SHARE BY WEIGHT', W / 2, 228);
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
 
     // container geometry
@@ -168,7 +168,16 @@
     const img = opt.image;
     const px1 = 400, pMaxW = 330;
     let pw = pMaxW, ph = ch;
-    if (img && img.width) {
+    if (product._emoji) {
+      const xx = 60, cxE = xx + 150;
+      const eg = ctx.createRadialGradient(cxE, bottom - 260, 10, cxE, bottom - 260, 240);
+      eg.addColorStop(0, 'rgba(255,255,255,0.10)'); eg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = eg; ctx.fillRect(xx - 100, bottom - 520, 500, 520);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = "250px 'Apple Color Emoji','Noto Color Emoji','Segoe UI Emoji', sans-serif";
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 20; ctx.fillText(product._emoji, cxE, bottom - 200); ctx.restore();
+      ctx.textBaseline = 'alphabetic';
+      const sg = ctx.createRadialGradient(cxE, bottom + 6, 4, cxE, bottom + 6, 200);
+      sg.addColorStop(0, 'rgba(0,0,0,0.55)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.fillRect(cxE - 300, bottom - 20, 600, 60);
+    } else if (img && img.width) {
       const ar = img.width / img.height;
       ph = Math.min(ch, 660); pw = ph * ar; if (pw > pMaxW) { pw = pMaxW; ph = pw / ar; }
       const x = px1 - pw - 10 + (pMaxW - pw) / 2 * 0.0, y = bottom - ph;
@@ -251,6 +260,14 @@
 
     // footer: disclosure + confidence + source
     ctx.textAlign = 'center';
+    if (opt.noFooter) return canvas;
+    if (product._whole) {
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(60, 1112, W - 120, 1.5);
+      ctx.fillStyle = '#ececf0'; ctx.font = '700 25px Inter, sans-serif';
+      ctx.fillText('Typical composition per 100 g. Varies by variety and preparation.', W / 2, 1156);
+      ctx.fillStyle = '#85858d'; ctx.font = '500 20px Inter, sans-serif';
+      ctx.fillText('data: approximate USDA FoodData Central averages', W / 2, 1199);
+    } else {
     ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(60, 1112, W - 120, 1.5);
     ctx.fillStyle = '#ececf0'; ctx.font = '700 25px Inter, sans-serif';
     ctx.fillText('Estimated from ingredient order and nutrition facts. Not manufacturer data.', W / 2, 1156);
@@ -268,6 +285,7 @@
     if (result.warnings && result.warnings.some(w => /agree|truncated|conflict/.test(w))) {
       ctx.fillStyle = '#ffb04d'; ctx.font = '600 19px Inter, sans-serif'; ctx.fillText('⚠ Source data may be incomplete', W / 2, 1290);
     }
+    }
     // brand mark
     ctx.font = '800 22px Inter, sans-serif'; const bt = 'INGREDIENT X-RAY'; const bw = ctx.measureText(bt).width + 36;
     ctx.save(); ctx.translate(W / 2, 1318); ctx.transform(1, 0, -0.18, 1, 0, 0);
@@ -276,5 +294,51 @@
     return canvas;
   }
 
-  root.XRayRender = { draw, SHAPES, W, H };
+  function ring(ctx, x, y, r, lw, score, color) {
+    ctx.lineCap = 'round'; ctx.lineWidth = lw;
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    const a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2 * Math.max(0.01, score / 100);
+    ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 30; ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke(); ctx.restore();
+  }
+  /** 9:16 story card: score + layered visual + reasons + disclosure */
+  function drawStory(canvas, opt) {
+    const SW = 1080, SH = 1920; canvas.width = SW; canvas.height = SH;
+    const ctx = canvas.getContext('2d'); const sc = opt.score;
+    let g = ctx.createLinearGradient(0, 0, 0, SH); g.addColorStop(0, '#0d0d10'); g.addColorStop(0.5, '#141418'); g.addColorStop(1, '#08080a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, SW, SH);
+    g = ctx.createRadialGradient(SW / 2, 330, 20, SW / 2, 330, 620); g.addColorStop(0, sc.band.color + '44'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, SW, 900);
+    const SF = "-apple-system, 'SF Pro Display', Inter, system-ui, sans-serif";
+    ctx.textAlign = 'center'; ctx.fillStyle = '#8e8e93'; ctx.font = `600 30px ${SF}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+    ctx.fillText('INGREDIENT X-RAY', SW / 2, 110);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.fillStyle = '#ffffff'; ctx.font = `700 46px ${SF}`;
+    const nm = opt.title || opt.product.product_name || 'This product';
+    wrap(ctx, nm, 900, 1).forEach(l => ctx.fillText(l, SW / 2, 180));
+    // ring
+    const cy = 420; ring(ctx, SW / 2, cy, 175, 34, sc.score, sc.band.color);
+    ctx.fillStyle = '#fff'; ctx.font = `800 150px ${SF}`; ctx.textBaseline = 'middle'; ctx.fillText(String(sc.score), SW / 2, cy - 4);
+    ctx.textBaseline = 'alphabetic'; ctx.font = `600 30px ${SF}`; ctx.fillStyle = '#8e8e93'; ctx.fillText('/ 100', SW / 2, cy + 95);
+    ctx.font = `700 40px ${SF}`; ctx.fillStyle = sc.band.color; ctx.fillText(`Longevity Score · ${sc.band.name}`, SW / 2, cy + 255);
+    // poster without its footer
+    const pc = document.createElement('canvas'); draw(pc, Object.assign({}, opt, { noFooter: true }));
+    const top = 700, ph = 840, sw = 1080, sy = 40, sh = 1100;
+    const scale = ph / sh, dw = sw * scale;
+    ctx.save(); roundRect(ctx, (SW - dw) / 2, top, dw, ph, 40); ctx.clip(); ctx.drawImage(pc, 0, sy, sw, sh, (SW - dw) / 2, top, dw, ph); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 2; roundRect(ctx, (SW - dw) / 2, top, dw, ph, 40); ctx.stroke();
+    // reasons
+    let y = top + ph + 78; ctx.textAlign = 'left'; ctx.font = `600 32px ${SF}`;
+    const rs = sc.down.slice(0, 2).concat(sc.up.slice(0, sc.down.length >= 2 ? 1 : 3 - sc.down.slice(0, 2).length)).slice(0, 3);
+    rs.forEach(r => {
+      ctx.fillStyle = r.pts > 0 ? '#30d158' : '#ff453a'; ctx.fillText(r.pts > 0 ? '▲' : '▼', 120, y);
+      ctx.fillStyle = '#e5e5ea'; wrap(ctx, r.label, 760, 1).forEach(l => ctx.fillText(l, 170, y));
+      ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'right'; ctx.fillText((r.pts > 0 ? '+' : '') + r.pts, SW - 120, y); ctx.textAlign = 'left';
+      y += 54;
+    });
+    ctx.textAlign = 'center'; ctx.fillStyle = '#8e8e93'; ctx.font = `500 23px ${SF}`;
+    ['Estimate from public label data, inspired by longevity research.', 'Not medical advice. Not endorsed by Bryan Johnson or any expert.'].forEach((l, i) => ctx.fillText(l, SW / 2, SH - 130 + i * 34));
+    ctx.fillStyle = '#ffffff'; ctx.font = `600 26px ${SF}`; ctx.fillText(opt.url || 'alexmarkop7.github.io/Ingredient-xray', SW / 2, SH - 40);
+    return canvas;
+  }
+  root.XRayRender = { draw, drawStory, ring, SHAPES, W, H };
 })(typeof self !== 'undefined' ? self : this);

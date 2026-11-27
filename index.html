@@ -3,108 +3,296 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d0d10">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Ingredient X-Ray · prototype</title>
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="favicon.svg">
-<link rel="stylesheet" href="styles.css">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="X-Ray">
+<title>Ingredient X-Ray · Longevity Score</title>
+<meta name="description" content="Scan any food. See what's really inside, and get a 0–100 Longevity Score.">
+<meta property="og:title" content="Ingredient X-Ray · Longevity Score">
+<meta property="og:description" content="Scan any food. See what's really inside, and get a 0–100 Longevity Score.">
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="favicon.svg?v=2">
+<link rel="stylesheet" href="styles.css?v=2.0.0">
 </head>
 <body>
-<header class="top">
-  <div class="logo">INGREDIENT X-RAY</div>
-  <div class="tag">Scan a barcode. See what it's really made of.</div>
-</header>
+<!-- ============ HOME ============ -->
+<main id="home" class="view active">
+  <header class="hero">
+    <div class="toprow"><div class="appmark"><img src="favicon.svg?v=2" alt=""><span>Ingredient X-Ray</span></div><button class="avatar press" id="profileOpen" aria-label="Your preferences"><svg viewBox="0 0 24 24" width="20" height="20"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></g></svg><span class="avdot" id="avDot" hidden></span></button></div>
+    <h1>What's really<br>in your food?</h1>
+    <p class="sub">Scan it. See the inside. Get a Longevity Score out of 100.</p>
+  </header>
 
-<main>
-  <div class="tabs" role="tablist">
-    <button id="tabBarcode" class="tab active" role="tab">Barcode</button>
-    <button id="tabLabel" class="tab" role="tab">Label photo</button>
-  </div>
-  <section id="scanPanel" class="panel">
-    <button id="scanBtn" class="primary">📷 Scan barcode</button>
-    <div id="camWrap" class="cam hidden">
-      <video id="video" playsinline muted autoplay></video>
-      <div class="reticle"></div>
-      <button id="stopBtn" class="ghost small">Cancel</button>
-      <div id="camHint" class="hint">Hold the barcode inside the box</div>
-    </div>
-    <form id="manualForm" class="row" autocomplete="off">
-      <input id="codeInput" inputmode="numeric" pattern="[0-9]*" placeholder="…or type a barcode (UPC/EAN)" aria-label="Barcode">
-      <button type="submit" class="secondary">Go</button>
-    </form>
-    <label class="upload">
-      <input id="fileInput" type="file" accept="image/*">
-      <span>🖼️ Decode barcode from a photo</span>
-    </label>
-    <div class="examples">Try:
-      <button data-code="0013409352311">Sweet Baby Ray's</button>
-      <button data-code="5449000000996">Coca-Cola</button>
-      <button data-code="0009800895007">Nutella</button>
-      <button data-code="049000028911">Diet Coke</button>
-    </div>
-  </section>
-
-  <section id="labelPanel" class="panel hidden">
-    <p class="fine lead">Take a photo of the <b>ingredients list</b> and the <b>Nutrition Facts</b> panel. One photo is fine if both are in it. Text is read on your phone; nothing is uploaded.</p>
-    <label class="upload big"><input id="labelFiles" type="file" accept="image/*" multiple><span id="labelFilesText">📸 Take or choose label photo(s)</span></label>
-    <label class="upload"><input id="frontFile" type="file" accept="image/*"><span id="frontFileText">Optional: front-of-package photo for the poster</span></label>
-    <button id="readLabelBtn" class="primary" disabled>Read label</button>
-    <div id="ocrProgress" class="progress hidden"><div></div></div>
-  </section>
-
-  <section id="reviewPanel" class="panel hidden">
-    <h2>Check what we read</h2>
-    <p class="fine">Photos of labels are often misread. Fix anything that looks off, then generate.</p>
-    <label class="field">Product name <input id="fName" placeholder="e.g. Sweet Baby Ray's BBQ Sauce"></label>
-    <label class="field">Headline <input id="fHeadline" placeholder="IT'S ONLY BBQ SAUCE."></label>
-    <label class="field">Ingredients (heaviest first, comma-separated)
-      <textarea id="fIngredients" rows="6" placeholder="High fructose corn syrup, distilled vinegar, …"></textarea></label>
-    <div class="grid">
-      <label class="field">Values are <select id="fBasis"><option value="serving">per serving</option><option value="100g">per 100 g</option></select></label>
-      <label class="field">Serving size (g) <input id="fServing" inputmode="decimal"></label>
-      <label class="field">Total fat (g) <input id="fFat" inputmode="decimal"></label>
-      <label class="field">Saturated fat (g) <input id="fSat" inputmode="decimal"></label>
-      <label class="field">Sodium (mg) <input id="fSodium" inputmode="decimal"></label>
-      <label class="field">Total carbs (g) <input id="fCarbs" inputmode="decimal"></label>
-      <label class="field">Total sugars (g) <input id="fSugars" inputmode="decimal"></label>
-      <label class="field">Added sugars (g) <input id="fAdded" inputmode="decimal"></label>
-      <label class="field">Protein (g) <input id="fProtein" inputmode="decimal"></label>
-      <label class="field">Fiber (g) <input id="fFiber" inputmode="decimal"></label>
-      <label class="field">Container <select id="fContainer"><option value="auto">Auto</option><option value="squeeze">Squeeze bottle</option><option value="bottle">Bottle</option><option value="can">Can</option><option value="jar">Jar</option><option value="box">Box</option><option value="bag">Bag</option><option value="tub">Tub</option></select></label>
-    </div>
-    <details class="raw"><summary>Raw OCR text</summary><pre id="rawText"></pre></details>
-    <button id="generateBtn" class="primary">Generate visual</button>
-  </section>
-
-  <div id="status" class="status hidden" role="status"></div>
-  <button id="fallbackBtn" class="secondary hidden wide">📸 Scan the label instead</button>
-
-  <section id="result" class="hidden">
-    <canvas id="poster" width="1080" height="1350" aria-label="Ingredient breakdown visual"></canvas>
-    <p class="disclosure"><strong>Estimated from ingredient order and nutrition facts. Not manufacturer data.</strong>
-      <span id="confLine"></span></p>
-    <div id="warnings"></div>
+  <section class="scanwrap">
+    <button id="scanBtn" class="bigscan press" aria-label="Scan a barcode">
+      <span class="pulse"></span>
+      <svg viewBox="0 0 48 48" width="56" height="56" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 15V9a3 3 0 0 1 3-3h6M33 6h6a3 3 0 0 1 3 3v6M42 33v6a3 3 0 0 1-3 3h-6M15 42H9a3 3 0 0 1-3-3v-6"/><path d="M14 16v16M19.5 16v16M25 16v16M30 16v16M34.5 16v16" stroke-width="2.6"/></g></svg>
+      <span class="bigscan-label">Scan</span>
+    </button>
     <div class="actions">
-      <button id="shareBtn" class="primary">Share image</button>
-      <button id="saveBtn" class="secondary">Save PNG</button>
+      <button class="pill press" id="labelOpen"><span class="ico">📄</span>Label photo</button>
+      <button class="pill press" id="foodOpen"><span class="ico">🥦</span>Whole foods</button>
+      <button class="pill press" id="typeOpen"><span class="ico">⌨️</span>Type code</button>
     </div>
-    <details id="detail">
-      <summary>All ingredients &amp; ranges</summary>
-      <table id="table"><thead><tr><th>Ingredient</th><th>Est.</th><th>Likely range</th></tr></thead><tbody></tbody></table>
-      <p class="fine" id="method"></p>
-    </details>
-    <p class="fine"><a id="offLink" target="_blank" rel="noopener">View or fix this product on Open Food Facts ↗</a></p>
   </section>
+
+  <section class="group">
+    <h2 class="sect">Try one</h2>
+    <div class="chips" id="examples">
+      <button class="chip press" data-code="5449000000996">🥤 Coca-Cola</button>
+      <button class="chip press" data-code="0009800895007">🍫 Nutella</button>
+      <button class="chip press" data-food="broccoli">🥦 Broccoli</button>
+      <button class="chip press" data-code="0013409352311">🍖 Sweet Baby Ray's</button>
+      <button class="chip press" data-code="049000028911">🥤 Diet Coke</button>
+      <button class="chip press" data-food="blueberries">🫐 Blueberries</button>
+    </div>
+  </section>
+
+  <section class="group" id="recentGroup" hidden>
+    <div class="sect-row"><h2 class="sect">Recent</h2><button class="link" id="clearRecent">Clear</button></div>
+    <ul class="list" id="recentList"></ul>
+  </section>
+
+  <footer class="foot">
+    <button class="link" id="howOpen">How we score</button>
+    <p>Estimates from public label data. Not medical advice.<br>Product data: Open Food Facts (ODbL).</p>
+  </footer>
 </main>
-<footer class="fine foot">Prototype. Product data © Open Food Facts contributors (ODbL). Percentages are statistical estimates, not lab results or manufacturer data.</footer>
+
+<!-- ============ RESULT ============ -->
+<section id="result" class="view" aria-live="polite">
+  <nav class="navbar material">
+    <button class="navbtn press" id="backBtn" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Scan</span></button>
+    <div class="navtitle" id="navTitle"></div>
+    <button class="navbtn press" id="shareTop" aria-label="Share"><svg viewBox="0 0 24 24" width="22" height="22"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></g></svg></button>
+  </nav>
+  <div class="rscroll">
+    <div class="prod">
+      <div class="thumb" id="thumb"></div>
+      <div class="prodtext"><div class="pname" id="pName"></div><div class="pbrand" id="pBrand"></div></div>
+    </div>
+
+    <div class="card personal" id="personal" hidden>
+      <div class="phead"><span class="pico" id="pIco">⚠️</span><div><div class="ptitle" id="pTitle">Heads up for you</div><div class="psub">Based on your preferences</div></div><button class="link small" id="editPrefs">Edit</button></div>
+      <ul class="palerts" id="pAlerts"></ul>
+      <p class="fine">A general aid that can miss things. Always check the label.</p>
+    </div>
+    <div class="card xcard">
+      <h3>What's inside <span class="tag" id="confTag"></span></h3>
+      <canvas id="poster" width="1080" height="1350"></canvas>
+      <div id="warnings"></div>
+    </div>
+
+    <div class="card scorecard">
+      <div class="ringwrap">
+        <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
+          <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" id="rg0"/><stop offset="1" id="rg1"/></linearGradient></defs>
+          <circle cx="110" cy="110" r="94" class="track"/>
+          <circle cx="110" cy="110" r="94" class="prog" id="ringProg"/>
+        </svg>
+        <div class="ringnum"><span id="scoreNum">0</span><small>/100</small></div>
+      </div>
+      <div class="scoremeta">
+        <div class="kicker">Longevity Score</div>
+        <div class="band" id="band"></div>
+        <p class="bandline" id="bandLine"></p>
+        <button class="link small" id="howOpen2">How we score ⓘ</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>What moved the score</h3>
+      <ul class="reasons" id="reasons"></ul>
+    </div>
+
+    <div class="card" id="pregCard">
+      <h3>Pregnancy-minded <span class="tag">general info</span></h3>
+      <ul class="preg" id="preg"></ul>
+      <p class="fine">General guidance from ACOG and others, not medical advice. Ask your clinician about your own diet.</p>
+    </div>
+
+    <div class="cta">
+      <button class="btn primary press" id="shareBtn">Share story</button>
+      <button class="btn secondary press" id="saveBtn">Save poster</button>
+    </div>
+
+    <details class="card details">
+      <summary>All ingredients &amp; method</summary>
+      <p id="confLine" class="fine"></p>
+      <table id="table"><thead><tr><th>Ingredient</th><th>Est.</th><th>Range</th></tr></thead><tbody></tbody></table>
+      <p id="method" class="fine"></p>
+      <a id="offLink" class="link" target="_blank" rel="noopener">View on Open Food Facts ↗</a>
+    </details>
+    <p class="disclaim">Estimate, not manufacturer data and not medical advice. Inspired by longevity research. Not affiliated with or endorsed by Bryan Johnson or any expert.</p>
+  </div>
+</section>
+
+<!-- ============ SCANNER ============ -->
+<div id="scanner" class="scanner" hidden>
+  <video id="video" playsinline muted></video>
+  <div class="reticle"><span class="line"></span></div>
+  <div class="scantop"><button class="roundbtn press" id="stopBtn" aria-label="Close">✕</button></div>
+  <div class="scanhint">Point at the barcode</div>
+  <div class="scanbottom">
+    <label class="roundbtn wide press">Photo<input id="fileInput" type="file" accept="image/*" hidden></label>
+    <button class="roundbtn wide press" id="scanType">Type</button>
+  </div>
+</div>
+
+<!-- ============ SHEETS ============ -->
+<div class="scrim" id="scrim" hidden></div>
+
+<div class="sheet material" id="typeSheet" hidden>
+  <div class="grabber"></div>
+  <h2>Enter barcode</h2>
+  <form id="manualForm" class="row">
+    <input id="codeInput" inputmode="numeric" autocomplete="off" placeholder="e.g. 049000028911" aria-label="Barcode number">
+    <button class="btn primary press" type="submit">Look up</button>
+  </form>
+  <label class="btn secondary press block">Decode a barcode photo<input id="fileInput2" type="file" accept="image/*" hidden></label>
+</div>
+
+<div class="sheet material tall" id="foodSheet" hidden>
+  <div class="grabber"></div>
+  <h2>Whole foods</h2>
+  <input id="foodSearch" class="search" type="search" placeholder="Search broccoli, salmon, lentils…" autocomplete="off">
+  <div class="foodgrid" id="foodGrid"></div>
+</div>
+
+<div class="sheet material tall" id="labelSheet" hidden>
+  <div class="grabber"></div>
+  <h2>Scan a label</h2>
+  <p class="fine">Photograph the ingredients list and nutrition facts. Text is read on your phone; nothing is uploaded.</p>
+  <label class="btn primary press block" id="labelPick"><span id="labelFilesText">Take or choose photo(s)</span><input id="labelFiles" type="file" accept="image/*" multiple hidden></label>
+  <label class="btn secondary press block"><span id="frontFileText">Optional: front-of-package photo</span><input id="frontFile" type="file" accept="image/*" hidden></label>
+  <button class="btn secondary press block" id="readLabelBtn" disabled>Read again</button>
+  <div class="progress hidden" id="ocrProgress"><div></div></div>
+  <div id="reviewPanel" class="hidden">
+    <h3>Check what we read</h3>
+    <div class="form">
+      <label>Product name<input id="fName" placeholder="e.g. BBQ sauce"></label>
+      <label>Poster headline<input id="fHeadline"></label>
+      <label>Ingredients (heaviest first)<textarea id="fIngredients" rows="5"></textarea></label>
+      <div class="grid2">
+        <label>Values are<select id="fBasis"><option value="serving">per serving</option><option value="100g">per 100 g</option></select></label>
+        <label>Serving (g)<input id="fServing" inputmode="decimal"></label>
+        <label>Total fat (g)<input id="fFat" inputmode="decimal"></label>
+        <label>Sat. fat (g)<input id="fSat" inputmode="decimal"></label>
+        <label>Sodium (mg)<input id="fSodium" inputmode="decimal"></label>
+        <label>Carbs (g)<input id="fCarbs" inputmode="decimal"></label>
+        <label>Sugars (g)<input id="fSugars" inputmode="decimal"></label>
+        <label>Added sugars (g)<input id="fAdded" inputmode="decimal"></label>
+        <label>Protein (g)<input id="fProtein" inputmode="decimal"></label>
+        <label>Fiber (g)<input id="fFiber" inputmode="decimal"></label>
+      </div>
+      <label>Container<select id="fContainer"><option value="auto">Auto</option><option value="squeeze">Squeeze bottle</option><option value="bottle">Bottle</option><option value="can">Can</option><option value="jar">Jar</option><option value="box">Box</option><option value="bag">Bag</option><option value="tub">Tub</option></select></label>
+      <details><summary class="fine">Raw text we read</summary><pre id="rawText"></pre></details>
+      <button class="btn primary press block" id="generateBtn">Get my score</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet material tall" id="howSheet" hidden>
+  <div class="grabber"></div>
+  <h2>How we score</h2>
+  <div class="how">
+    <p class="callout">The Longevity Score is an <b>estimate</b> from public label data, inspired by longevity and nutrition research. It is <b>not medical advice</b> and is <b>not affiliated with or endorsed by Bryan Johnson</b> or anyone cited.</p>
+    <p>Every food starts at <b>72</b>, a plain whole food. Points move up or down, and each change is shown on the result:</p>
+    <ul>
+      <li><b>Processing</b>: ultra-processed (NOVA 4) −37, processed −22, culinary ingredient −17.</li>
+      <li><b>Added sugar</b>: up to −42 in foods, −48 in drinks. HFCS −5.</li>
+      <li><b>Artificial sweeteners</b> −15 · <b>trans/hydrogenated fat</b> −20 · <b>processed meat/nitrites</b> −20 · <b>alcohol</b> −40.</li>
+      <li><b>Emulsifiers</b> up to −10 · <b>colors</b> −4 · <b>preservatives</b> −3 · <b>seed oils</b> −5 to −8 · <b>palm oil</b> −5 · <b>sodium</b> and <b>saturated fat</b> up to −12/−10.</li>
+      <li><b>Fiber</b> up to +12 · <b>protein</b> up to +8 · <b>longevity staples</b> up to +18 (berries, crucifers, leafy greens, legumes, nuts, seeds, EVOO, fatty fish, eggs, fermented foods).</li>
+      <li>"Sometimes" foods (red meat, refined grains) −10.</li>
+    </ul>
+    <p><b>Pregnancy-minded</b> flags are general information (caffeine, alcohol, high-mercury fish, raw or unpasteurized foods, deli meats, sweeteners, added sugar). They don't change the score.</p>
+    <h3>Sources</h3>
+    <ol class="sources">
+      <li><a href="https://protocol.bryanjohnson.com/" target="_blank" rel="noopener">Blueprint protocol</a> and the Don't Die food guide (focus, limit and avoid lists).</li>
+      <li><a href="https://www.bmj.com/content/384/bmj-2023-077310" target="_blank" rel="noopener">Lane et al., BMJ 2024</a>: ultra-processed food umbrella review.</li>
+      <li><a href="https://www.who.int/news-room/fact-sheets/detail/healthy-diet" target="_blank" rel="noopener">WHO healthy diet</a> and the <a href="https://www.who.int/publications/i/item/9789240073616" target="_blank" rel="noopener">2023 non-sugar sweetener guideline</a>.</li>
+      <li><a href="https://www.heart.org/en/healthy-living/healthy-eating/eat-smart/sugar/how-much-sugar-is-too-much" target="_blank" rel="noopener">AHA added sugar limits</a>.</li>
+      <li><a href="https://www.iarc.who.int/wp-content/uploads/2018/07/pr240_E.pdf" target="_blank" rel="noopener">IARC</a>: processed meat is Group 1.</li>
+      <li><a href="https://www.fda.gov/food/food-additives-petitions/trans-fat" target="_blank" rel="noopener">FDA</a>: partially hydrogenated oils.</li>
+      <li><a href="https://doi.org/10.1053/j.gastro.2021.11.006" target="_blank" rel="noopener">Chassaing et al., Gastroenterology 2022</a>: CMC emulsifier trial.</li>
+      <li>ACOG Nutrition During Pregnancy FAQ, plus Ask ACOG on <a href="https://www.acog.org/womens-health/experts-and-stories/ask-acog/how-much-coffee-can-i-drink-while-pregnant" target="_blank" rel="noopener">caffeine</a> and <a href="https://www.acog.org/womens-health/experts-and-stories/ask-acog/can-i-eat-sushi-while-im-pregnant" target="_blank" rel="noopener">raw fish</a>. <a href="https://www.fda.gov/food/consumers/advice-about-eating-fish" target="_blank" rel="noopener">FDA/EPA fish advice</a>.</li>
+      <li><a href="https://doi.org/10.1097/01.AOG.0000287293.25465.e1" target="_blank" rel="noopener">Chavarro et al. 2007</a>: diet and ovulatory infertility; <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5882510/" target="_blank" rel="noopener">Hatch et al. 2018</a>: sugary drinks and fecundability.</li>
+    </ol>
+    <p class="fine">The full rubric is in <a href="https://github.com/alexmarkop7/Ingredient-xray/blob/main/SCORING.md" target="_blank" rel="noopener">SCORING.md</a>.</p>
+  </div>
+  <button class="btn secondary press block" data-close>Done</button>
+</div>
+
+
+<!-- ============ ONBOARDING ============ -->
+<div id="onboard" class="onboard" hidden>
+  <button class="skip press" id="obSkip">Skip</button>
+  <div class="slides" id="slides">
+    <section class="slide">
+      <div class="obart"><img src="favicon.svg?v=2" alt=""></div>
+      <h1>See what's really inside.</h1>
+      <p class="sub">Scan any food to see what it's made of, get a 0–100 Longevity Score, and get alerts for things that don't agree with you.</p>
+      <ul class="obfeat"><li><span>🔍</span>The ingredient X-ray, layer by layer</li><li><span>💯</span>A Longevity Score with the reasons behind it</li><li><span>🛡️</span>Personal allergy and sensitivity alerts</li></ul>
+    </section>
+    <section class="slide">
+      <h2>Any allergies?</h2>
+      <p class="sub">We'll warn you right away when a scan contains them.</p>
+      <div class="tglgrid" data-group="allergies"></div>
+      <form class="addrow" data-custom="customAllergies"><input placeholder="Add another, e.g. mustard" aria-label="Add another allergy"><button class="btn secondary press" type="submit">Add</button></form>
+      <div class="customs" data-customs="customAllergies"></div>
+    </section>
+    <section class="slide">
+      <h2>What doesn't sit right?</h2>
+      <p class="sub">Things you'd rather avoid or that bother you.</p>
+      <div class="tglgrid" data-group="sens"></div>
+      <form class="addrow" data-custom="customSens"><input placeholder="Add another, e.g. carrageenan" aria-label="Add another sensitivity"><button class="btn secondary press" type="submit">Add</button></form>
+      <div class="customs" data-customs="customSens"></div>
+    </section>
+    <section class="slide">
+      <h2>What are you focused on?</h2>
+      <p class="sub">Pick any that apply. "Trying to conceive / pregnant" turns on pregnancy-minded tips.</p>
+      <div class="tglgrid goals" data-group="goals"></div>
+      <p class="fine center">Saved only on this device. No account needed. Change it any time from the profile button.</p>
+    </section>
+  </div>
+  <div class="obfoot">
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <button class="btn primary press block" id="obNext">Get started</button>
+  </div>
+</div>
+
+<div class="sheet material tall" id="profileSheet" hidden>
+  <div class="grabber"></div>
+  <h2>Your preferences</h2>
+  <p class="fine" style="margin-top:-6px">Saved only on this device. Alerts are a general aid. Always check the label.</p>
+  <h3>Allergies</h3>
+  <div class="tglgrid" data-group="allergies"></div>
+  <form class="addrow" data-custom="customAllergies"><input placeholder="Add another allergy" aria-label="Add another allergy"><button class="btn secondary press" type="submit">Add</button></form>
+  <div class="customs" data-customs="customAllergies"></div>
+  <h3>Doesn't sit right</h3>
+  <div class="tglgrid" data-group="sens"></div>
+  <form class="addrow" data-custom="customSens"><input placeholder="Add another" aria-label="Add another sensitivity"><button class="btn secondary press" type="submit">Add</button></form>
+  <div class="customs" data-customs="customSens"></div>
+  <h3>Goals</h3>
+  <div class="tglgrid goals" data-group="goals"></div>
+  <button class="btn primary press block" id="profileDone">Done</button>
+</div>
+
+<div class="toast material" id="status" hidden></div>
+<canvas id="story" width="1080" height="1920" hidden></canvas>
 
 <script src="zxing-browser.min.js"></script>
 <script src="tesseract.min.js"></script>
-<script src="estimator.js"></script>
-<script src="label.js"></script>
-<script src="render.js"></script>
-<script src="app.js"></script>
+<script src="estimator.js?v=2.0.0"></script>
+<script src="label.js?v=2.0.0"></script>
+<script src="score.js?v=2.0.0"></script>
+<script src="profile.js?v=2.0.0"></script>
+<script src="foods.js?v=2.0.0"></script>
+<script src="render.js?v=2.0.0"></script>
+<script src="app.js?v=2.0.0"></script>
 </body>
 </html>
