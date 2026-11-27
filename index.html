@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Ingredient X-Ray · prototype</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="favicon.svg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="logo">INGREDIENT X-RAY</div>
+  <div class="tag">Scan a barcode. See what it's really made of.</div>
+</header>
+
+<main>
+  <div class="tabs" role="tablist">
+    <button id="tabBarcode" class="tab active" role="tab">Barcode</button>
+    <button id="tabLabel" class="tab" role="tab">Label photo</button>
+  </div>
+  <section id="scanPanel" class="panel">
+    <button id="scanBtn" class="primary">📷 Scan barcode</button>
+    <div id="camWrap" class="cam hidden">
+      <video id="video" playsinline muted autoplay></video>
+      <div class="reticle"></div>
+      <button id="stopBtn" class="ghost small">Cancel</button>
+      <div id="camHint" class="hint">Hold the barcode inside the box</div>
+    </div>
+    <form id="manualForm" class="row" autocomplete="off">
+      <input id="codeInput" inputmode="numeric" pattern="[0-9]*" placeholder="…or type a barcode (UPC/EAN)" aria-label="Barcode">
+      <button type="submit" class="secondary">Go</button>
+    </form>
+    <label class="upload">
+      <input id="fileInput" type="file" accept="image/*">
+      <span>🖼️ Decode barcode from a photo</span>
+    </label>
+    <div class="examples">Try:
+      <button data-code="0013409352311">Sweet Baby Ray's</button>
+      <button data-code="5449000000996">Coca-Cola</button>
+      <button data-code="0009800895007">Nutella</button>
+      <button data-code="049000028911">Diet Coke</button>
+    </div>
+  </section>
+
+  <section id="labelPanel" class="panel hidden">
+    <p class="fine lead">Take a photo of the <b>ingredients list</b> and the <b>Nutrition Facts</b> panel. One photo is fine if both are in it. Text is read on your phone; nothing is uploaded.</p>
+    <label class="upload big"><input id="labelFiles" type="file" accept="image/*" multiple><span id="labelFilesText">📸 Take or choose label photo(s)</span></label>
+    <label class="upload"><input id="frontFile" type="file" accept="image/*"><span id="frontFileText">Optional: front-of-package photo for the poster</span></label>
+    <button id="readLabelBtn" class="primary" disabled>Read label</button>
+    <div id="ocrProgress" class="progress hidden"><div></div></div>
+  </section>
+
+  <section id="reviewPanel" class="panel hidden">
+    <h2>Check what we read</h2>
+    <p class="fine">Photos of labels are often misread. Fix anything that looks off, then generate.</p>
+    <label class="field">Product name <input id="fName" placeholder="e.g. Sweet Baby Ray's BBQ Sauce"></label>
+    <label class="field">Headline <input id="fHeadline" placeholder="IT'S ONLY BBQ SAUCE."></label>
+    <label class="field">Ingredients (heaviest first, comma-separated)
+      <textarea id="fIngredients" rows="6" placeholder="High fructose corn syrup, distilled vinegar, …"></textarea></label>
+    <div class="grid">
+      <label class="field">Values are <select id="fBasis"><option value="serving">per serving</option><option value="100g">per 100 g</option></select></label>
+      <label class="field">Serving size (g) <input id="fServing" inputmode="decimal"></label>
+      <label class="field">Total fat (g) <input id="fFat" inputmode="decimal"></label>
+      <label class="field">Saturated fat (g) <input id="fSat" inputmode="decimal"></label>
+      <label class="field">Sodium (mg) <input id="fSodium" inputmode="decimal"></label>
+      <label class="field">Total carbs (g) <input id="fCarbs" inputmode="decimal"></label>
+      <label class="field">Total sugars (g) <input id="fSugars" inputmode="decimal"></label>
+      <label class="field">Added sugars (g) <input id="fAdded" inputmode="decimal"></label>
+      <label class="field">Protein (g) <input id="fProtein" inputmode="decimal"></label>
+      <label class="field">Fiber (g) <input id="fFiber" inputmode="decimal"></label>
+      <label class="field">Container <select id="fContainer"><option value="auto">Auto</option><option value="squeeze">Squeeze bottle</option><option value="bottle">Bottle</option><option value="can">Can</option><option value="jar">Jar</option><option value="box">Box</option><option value="bag">Bag</option><option value="tub">Tub</option></select></label>
+    </div>
+    <details class="raw"><summary>Raw OCR text</summary><pre id="rawText"></pre></details>
+    <button id="generateBtn" class="primary">Generate visual</button>
+  </section>
+
+  <div id="status" class="status hidden" role="status"></div>
+  <button id="fallbackBtn" class="secondary hidden wide">📸 Scan the label instead</button>
+
+  <section id="result" class="hidden">
+    <canvas id="poster" width="1080" height="1350" aria-label="Ingredient breakdown visual"></canvas>
+    <p class="disclosure"><strong>Estimated from ingredient order and nutrition facts. Not manufacturer data.</strong>
+      <span id="confLine"></span></p>
+    <div id="warnings"></div>
+    <div class="actions">
+      <button id="shareBtn" class="primary">Share image</button>
+      <button id="saveBtn" class="secondary">Save PNG</button>
+    </div>
+    <details id="detail">
+      <summary>All ingredients &amp; ranges</summary>
+      <table id="table"><thead><tr><th>Ingredient</th><th>Est.</th><th>Likely range</th></tr></thead><tbody></tbody></table>
+      <p class="fine" id="method"></p>
+    </details>
+    <p class="fine"><a id="offLink" target="_blank" rel="noopener">View or fix this product on Open Food Facts ↗</a></p>
+  </section>
+</main>
+<footer class="fine foot">Prototype. Product data © Open Food Facts contributors (ODbL). Percentages are statistical estimates, not lab results or manufacturer data.</footer>
+
+<script src="zxing-browser.min.js"></script>
+<script src="tesseract.min.js"></script>
+<script src="estimator.js"></script>
+<script src="label.js"></script>
+<script src="render.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
