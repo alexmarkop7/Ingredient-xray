@@ -265,6 +265,8 @@
     // OFF sometimes stores mg as g (e.g. a soda with "salt_100g: 31"). Real foods almost never exceed 25 g salt or 10 g sodium per 100 g.
     if (saltG != null && saltG > 25) saltG = saltG / 1000;
     if (sodiumG != null && sodiumG > 10) sodiumG = sodiumG / 1000;
+    // v9: some OFF records store a floating-point ~0 (e.g. 4e-19) for sodium on a food that lists salt as an ingredient. That is missing data, not "no sodium".
+    if (/\b(salt|sodium)\b/i.test(String(product.ingredients_text || '')) && ((sodiumG != null && sodiumG < 0.001) || (saltG != null && saltG < 0.001)) && !(kcal != null && kcal < 5)) { sodiumG = null; saltG = null; }
     const sodium = sodiumG != null ? sodiumG * 1000 : (saltG != null ? saltG * 400 : null);
     const beverage = !!ctx.beverage || !!product._beverage || /en:(beverages|sodas|soft-drinks|carbonated-drinks|colas|energy-drinks|iced-teas|juices|waters|drinks)\b/.test((product.categories_tags || []).join(' '));
     const unit = beverage ? 'ml' : 'g';
@@ -287,7 +289,7 @@
     const cKcal = carb != null ? Math.max(0, carb - (fib || 0)) * 4 + (fib || 0) * 2 : Math.max(0, (kcal || 0) - pKcal - fKcal);
     const splitTot = pKcal + cKcal + fKcal;
     const split = splitTot > 1 ? { protein: pKcal / splitTot, carbs: cKcal / splitTot, fat: fKcal / splitTot } : null;
-    const empty = { ok: false, score: null, band: null, chips: [], reasons: [], srv, unit, srvKnown, per100, perServing, split, message: 'Nutrition data incomplete' };
+    const empty = { ok: false, score: null, band: null, chips: [], reasons: [], srv, unit, srvKnown, per100, perServing, split, message: 'Macros data incomplete' };
     if (!hasCore) return empty;
 
     const reasons = [];

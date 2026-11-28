@@ -125,6 +125,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 .ring { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 18; }
 .ring .track { stroke: var(--fill); }
+.ring #macroProg { stroke: url(#macroGrad); }
 .ring .prog { stroke: url(#ringGrad); stroke-linecap: round; stroke-dasharray: 590.6; stroke-dashoffset: 590.6; transition: stroke-dashoffset 1.3s var(--ease); }
 .ringnum { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .ringnum span { font-family: var(--round); font-size: 44px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
@@ -434,26 +435,17 @@ input:not(#q), select, textarea { background: #1b1b1e !important; color: #fff !i
 .mode { flex-direction: column; gap: 5px; height: 64px; padding: 6px 4px; font-size: 12px; letter-spacing: .05em; line-height: 1.15; text-align: center; }
 /* result top: one sentence, one big number, why */
 .verdict { margin: -2px 2px 12px; font-size: 19px; font-weight: 700; line-height: 1.3; color: #f4f4f6; }
-.scorecard .srow { display: flex; align-items: center; gap: 16px; }
-.ringcol.big { flex: none; width: 128px; }
-.ringcol.big .ringwrap { width: 128px; height: 128px; }
-.ringcol.big .ringnum span { font-size: 54px !important; }
-.ringcol.big .band { font-size: 24px; }
-.whybox { flex: 1; min-width: 0; }
+.scorecard .rings { gap: 10px; }
+.scorecard .ringwrap { width: 112px; height: 112px; }
+.scorecard .ringnum span { font-size: 42px !important; }
+.whybox { padding-top: 10px; border-top: 1px solid rgba(255,255,255,.08); }
 .whybox .kicker { margin-bottom: 6px; }
-.whylist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
-.whylist li { position: relative; padding-left: 18px; font-size: 14.5px; font-weight: 700; line-height: 1.25; color: #ececf0; }
+.whylist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.whylist li { position: relative; padding-left: 18px; font-size: 14px; font-weight: 700; line-height: 1.25; color: #ececf0; }
 .whylist li::before { content: ''; position: absolute; left: 2px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.4); }
 .whylist li.down::before { background: var(--red); }
 .whylist li.up::before { background: var(--green); }
-.nrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); }
-.ringwrap.sm { width: 52px; height: 52px; }
-.ringwrap.sm .ring .track, .ringwrap.sm .ring .prog { stroke-width: 22; }
-.ringwrap.sm .ringnum span { font-size: 20px !important; }
-.nmeta { display: flex; flex-direction: column; gap: 0; min-width: 66px; }
-.nmeta .kicker { font-size: 10px !important; }
-.nband { font-family: var(--anton); font-size: 17px; text-transform: uppercase; letter-spacing: .02em; line-height: 1.1; }
-.nrow .mchips { flex: 1 1 150px; justify-content: flex-start; margin: 0; }
+.scorecard { gap: 10px; }
 /* best swap, right under the score */
 .bestswap { display: flex; flex-direction: column; gap: 8px; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); background: color-mix(in srgb, var(--green) 7%, var(--card)); color: inherit; }
 .bestswap .bk { font-size: 10.5px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--green); }
@@ -490,3 +482,5 @@ input:not(#q), select, textarea { background: #1b1b1e !important; color: #fff !i
 .a2steps { margin: 0 0 14px; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.35; }
 .a2steps .sh { display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--fill2); }
 .nrow2 .btn { flex: 0 0 auto; width: auto; min-width: 124px; }
+
+.whylist li b { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.5); margin-right: 4px; }

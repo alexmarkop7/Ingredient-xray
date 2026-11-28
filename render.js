@@ -89,7 +89,7 @@
   const LIBV = '?v=5.0'; let libP = null, LIB = null, LIBIDX = null;
   const normCode = c => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
   function loadLib() {
-    if (!libP) libP = fetch('lib/lib.json?v=8.0').then(r => r.json()).then(j => {
+    if (!libP) libP = fetch('lib/lib.json?v=9.0').then(r => r.json()).then(j => {
       LIB = j; LIBIDX = {}; Object.keys(j).forEach(k => { j[k].key = k; (j[k].codes || []).forEach(c => { LIBIDX[normCode(c)] = j[k]; }); (j[k].foods || []).forEach(f => { LIBIDX['food:' + f] = j[k]; }); }); return j;
     }).catch(() => (LIB = {}, LIBIDX = {}, {}));
     return libP;
@@ -495,25 +495,31 @@
     // v8: lead with the surprising fact, in plain words
     let fy = 140;
     if (opt.fact) { ctx.font = `700 42px ${SANS}`; ctx.fillStyle = '#ececf0'; wrap(ctx, opt.fact, 940, 2).forEach((ln, i) => ctx.fillText(ln, 70, 206 + i * 54)); fy = 206 + 54; }
-    // Longevity is the big number (left); Nutrition smaller (right)
+    // v9: two equal scores side by side (Longevity left, Macros right)
     const mac = sc.macros || {}, base = Math.max(470, fy + 230);
-    ctx.textAlign = 'left'; ctx.font = `200px ${ANTON}`; ctx.fillStyle = sc.band.color; const lt = String(sc.score); ctx.fillText(lt, 70, base);
-    const lw = ctx.measureText(lt).width;
-    ctx.font = `64px ${ANTON}`; ctx.fillStyle = '#ffffff'; ctx.fillText(sc.band.name.toUpperCase(), 70 + lw + 22, base - 66);
-    ctx.font = `44px ${ANTON}`; ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillText('/100', 70 + lw + 22, base);
-    ctx.font = `800 24px ${SANS}`; ctx.fillStyle = '#8d8d94'; if ('letterSpacing' in ctx) ctx.letterSpacing = '3px'; ctx.fillText('LONGEVITY', 70, base + 46);
-    ctx.textAlign = 'right'; ctx.fillText('NUTRITION', SW - 70, base + 46); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    ctx.font = `110px ${ANTON}`; ctx.fillStyle = mac.ok ? mac.band.color : '#8d8d94'; ctx.fillText(mac.ok ? String(mac.score) : '–', SW - 70, base);
-    ctx.font = `40px ${ANTON}`; ctx.fillStyle = '#ffffff'; ctx.fillText((mac.ok ? mac.band.name : 'Incomplete').toUpperCase(), SW - 70, base - 112);
+    const drawScore = (x, num, label, band, color, align) => {
+      const t = num == null ? '–' : String(num);
+      ctx.textAlign = 'left'; ctx.font = `150px ${ANTON}`; const nw = ctx.measureText(t).width;
+      ctx.font = `40px ${ANTON}`; const sw = ctx.measureText('/100').width;
+      const x0 = align === 'left' ? x : x - (nw + 12 + sw);
+      ctx.font = `150px ${ANTON}`; ctx.fillStyle = color || '#8d8d94'; ctx.fillText(t, x0, base);
+      ctx.font = `40px ${ANTON}`; ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillText('/100', x0 + nw + 12, base);
+      ctx.font = `56px ${ANTON}`; ctx.fillStyle = '#ffffff'; ctx.fillText((band || '').toUpperCase(), x0, base - 168);
+      ctx.font = `800 24px ${SANS}`; ctx.fillStyle = '#8d8d94'; if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+      ctx.fillText(label, x0, base + 46); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    };
+    drawScore(70, sc.score, 'LONGEVITY SCORE', sc.band.name, sc.band.color, 'left');
+    if (mac.ok) drawScore(SW - 70, mac.score, 'MACROS SCORE', mac.band.name, mac.band.color, 'right');
+    else drawScore(SW - 70, null, 'MACROS SCORE', 'INCOMPLETE', '#8d8d94', 'right');
     ctx.textAlign = 'left';
     if (opt.goalPill) {
-      ctx.font = `800 30px ${SANS}`; ctx.textAlign = 'center'; const gw = ctx.measureText(opt.goalPill.text).width + 60, gy = base - 250 + (opt.fact ? 0 : -60);
-      ctx.save(); ctx.translate(SW - 70 - gw / 2, gy); ctx.transform(1, 0, -0.18, 1, 0, 0); ctx.fillStyle = opt.goalPill.color; ctx.fillRect(-gw / 2, -29, gw, 58); ctx.restore();
-      ctx.fillStyle = '#0a0a0b'; ctx.fillText(opt.goalPill.text, SW - 70 - gw / 2, gy + 11); ctx.textAlign = 'left';
+      ctx.font = `800 30px ${SANS}`; ctx.textAlign = 'center'; const gw = ctx.measureText(opt.goalPill.text).width + 60, gy = base + 112;
+      ctx.save(); ctx.translate(SW / 2, gy); ctx.transform(1, 0, -0.18, 1, 0, 0); ctx.fillStyle = opt.goalPill.color; ctx.fillRect(-gw / 2, -29, gw, 58); ctx.restore();
+      ctx.fillStyle = '#0a0a0b'; ctx.fillText(opt.goalPill.text, SW / 2, gy + 11); ctx.textAlign = 'left';
     }
     // render
-    const top = base + 90, pw = 960, ph = pw * 1180 / 1080;
-    ctx.save(); roundRect(ctx, (SW - pw) / 2, top, pw, ph, 30); ctx.clip(); ctx.drawImage(pc, 0, 0, 1080, 1180, (SW - pw) / 2, top, pw, ph); ctx.restore();
+    const top = base + (opt.goalPill ? 170 : 90), pw = 880, ph = pw * 1290 / 1080;
+    ctx.save(); roundRect(ctx, (SW - pw) / 2, top, pw, ph, 30); ctx.clip(); ctx.drawImage(pc, 0, 0, 1080, 1290, (SW - pw) / 2, top, pw, ph); ctx.restore();
     // nutrition chips (fall back to longevity reasons)
     const chips = (mac.ok && mac.chips && mac.chips.length ? mac.chips.slice(0, 4).map(c => ({ text: c.label, kind: c.kind })) : sc.reasons.slice(0, 2).map(r => ({ text: (r.pts > 0 ? '↑ ' : '↓ ') + r.chip, kind: r.pts > 0 ? 'up' : 'down' })));
     ctx.font = `800 30px ${SANS}`; ctx.textAlign = 'center';

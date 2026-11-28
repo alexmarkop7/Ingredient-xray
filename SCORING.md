@@ -1,6 +1,6 @@
 # Longevity Score: rubric and sources
 
-The **Longevity Score** (0–100) is a transparent **estimate** built from public label data (Open Food Facts, a label photo you review, or built-in USDA averages for whole foods). It is inspired by longevity and nutrition research. It is **not medical advice**, and it is **not affiliated with or endorsed by Bryan Johnson**, Blueprint, or anyone cited below. Code: [`score.js`](score.js).
+The app shows two scores. **Longevity** is about processing and additives; **Macros** is the protein / fiber / sugar / sodium profile of one serving (see below). The **Longevity Score** (0–100) is a transparent **estimate** built from public label data (Open Food Facts, a label photo you review, or built-in USDA averages for whole foods). It is inspired by longevity and nutrition research. It is **not medical advice**, and it is **not affiliated with or endorsed by Bryan Johnson**, Blueprint, or anyone cited below. Code: [`score.js`](score.js).
 
 ## How the score is built
 Every food starts at **72**, the value for a plain whole food. Each adjustment below appears in the app as a reason with its points.
@@ -149,7 +149,7 @@ The home screen swipes through the library: the popular packaged foods (Pringles
 Longevity scores are estimates from public data. They are not medical advice and not an endorsement by or affiliation with any person or protocol.
 
 
-## Nutrition score (v7)
+## Macros score (v7, called "Nutrition" until v9)
 
 A second 0–100 number, shown next to the Longevity ring on every result. It is only about the nutrient profile — protein and fiber up; added sugar, trans fat, saturated fat and sodium down. Processing, additives and “longevity staple” foods do **not** go into this number (that’s the Longevity score). A whey protein bar can score well here and poorly on Longevity.
 
@@ -171,7 +171,7 @@ Near-zero-calorie drinks start at 52 (a hydration choice, not a food) with a sma
 
 Bands (same color breaks as Longevity, different names): **Excellent** 80–100, **Good** 60–79, **Okay** 40–59, **Fair** 20–39, **Poor** 1–19.
 
-If energy and at least one of protein, carbs or fat are missing, we show “Nutrition data incomplete” and no number. Some boxed mixes only publish “as prepared” values; we use those when the as-sold numbers are missing. Open Food Facts sometimes stores milligrams as grams (for example a soda with “31 g salt / 100 ml”). If salt > 25 g or sodium > 10 g per 100 g, we treat that as a unit error and divide by 1,000. Added sugar is capped at total sugar when the two disagree.
+If energy and at least one of protein, carbs or fat are missing, we show “Macros data incomplete” and no number. Some boxed mixes only publish “as prepared” values; we use those when the as-sold numbers are missing. Open Food Facts sometimes stores milligrams as grams (for example a soda with “31 g salt / 100 ml”). If salt > 25 g or sodium > 10 g per 100 g, we treat that as a unit error and divide by 1,000. Added sugar is capped at total sugar when the two disagree.
 
 Natural sugar in whole fruit and plain unsweetened dairy is not treated as added sugar.
 
@@ -198,11 +198,17 @@ We hide weak “low” chips (low sodium, low sat fat) when a strong negative (h
 
 ### Macro row
 
-Per serving (default) or per 100 g / 100 ml: calories, protein, carbs, fat, sugar, fiber, plus a mini stacked bar of the protein / carb / fat calorie split (protein × 4, available carbs × 4 + fiber × 2, fat × 9). The Nutrition score, the chips and a compact badge also appear on home carousel cards, on similar/swap items, and on the share card.
+Per serving (default) or per 100 g / 100 ml: calories, protein, carbs, fat, sugar, fiber, plus a mini stacked bar of the protein / carb / fat calorie split (protein × 4, available carbs × 4 + fiber × 2, fat × 9). The Macros score, the chips and a compact badge also appear on home carousel cards, on similar/swap items, and on the share card.
 
-Longevity and Nutrition scores are estimates from public data. They are not medical advice and not an endorsement by or affiliation with any person or protocol.
+Longevity and Macros scores are estimates from public data. They are not medical advice and not an endorsement by or affiliation with any person or protocol.
 
 ## v8 changes
 
-- **Bug fix:** "thiamin mononitrate" (vitamin B1 added to enriched flour) used to trip the nitrite / processed-meat penalty. It no longer does. Library scores that moved: Cheerios 45 → 65, Kraft Mac & Cheese 15 → 35, Cheez-It 8 → 15, Oreo 3 → 5, Ritz 2 → 5. Nutrition scores are unchanged.
+- **Bug fix:** "thiamin mononitrate" (vitamin B1 added to enriched flour) used to trip the nitrite / processed-meat penalty. It no longer does. Library scores that moved: Cheerios 45 → 65, Kraft Mac & Cheese 15 → 35, Cheez-It 8 → 15, Oreo 3 → 5, Ritz 2 → 5. Macros scores are unchanged.
 - **Plain verdict:** each result now opens with one plain sentence built from the estimated shares by weight (for library items, the same rounded shares the poster shows), e.g. "Mostly oil and starch. Only 34% is dried potatoes." Then come the three reasons that move the Longevity score most ("Why 26"). The rubric itself didn't change.
+
+## v9 changes
+
+- **Renamed:** the second score is now called **Macros** everywhere (result screen, home cards, swaps, share card, preview images, this file). The two headline numbers are the **Longevity score** and the **Macros score**, shown as two equal rings side by side. The math did not change.
+- **Why the scores split:** when the two numbers are 25+ points apart, the "Why" box shows two reasons for each (for example a protein bar: high Macros because of protein and fiber density; low Longevity because it is heavily processed and uses an artificial sweetener). Otherwise it explains the lower score.
+- **Daily series library (Days 1-3, 30 packaged products):** each item is a real Open Food Facts record with its exact barcode and printed ingredient list, scored by the same code as the app. Items were chosen for recognizability (Trader Joe's, Whole Foods 365, Costco Kirkland, Target Good & Gather, major brands) and, where possible, for a split verdict. Data quality rule: a record is skipped if its energy and macros do not reconcile (4P + 4C + 9F within about 25-135% of kcal) or its ingredient text is garbled. Poster shares are the same estimator output the app shows when you scan the barcode.

@@ -1,7 +1,7 @@
 {
   "name": "Ingredient X-Ray",
   "short_name": "X-Ray",
-  "description": "Scan any food. See what's really inside by weight, plus a Longevity Score and a Nutrition score.",
+  "description": "Scan any food. See what's really inside by weight, plus a Longevity Score and a Macros score.",
   "id": "./",
   "start_url": "./?src=homescreen",
   "scope": "./",

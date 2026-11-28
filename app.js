@@ -191,7 +191,7 @@
     $('navTitle').textContent = p.product_name || '';
     const th = $('thumb'); th.innerHTML = '';
     if (p._emoji) th.textContent = p._emoji; else if (img) { const i = new Image(); i.src = img.src; i.alt = ''; th.appendChild(i); } else th.textContent = '🧾';
-    // longevity + nutrition rings
+    // longevity + macros rings
     const col = sc.band.color;
     $('rg0').setAttribute('stop-color', col); $('rg1').setAttribute('stop-color', shade(col));
     const prog = $('ringProg'); prog.style.transition = 'none'; prog.style.strokeDashoffset = 590.6; prog.style.setProperty('--glow', col + '88');
@@ -273,12 +273,24 @@
     if (/^High sodium/.test(l)) return 'High in salt · ' + l.split(' · ')[1];
     return l;
   }
+  function macReason(x) { return String(x.label).replace(/ · .*$/, ''); }
   function renderWhy(sc, r) {
-    $('whyH').textContent = 'Why ' + sc.score;
-    const ul = $('whyList'); ul.innerHTML = '';
-    const rs = sc.down.concat(sc.up).filter(x => x.label).sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts)).slice(0, 3);
+    const m = sc.macros, mok = m && m.ok, ul = $('whyList'); ul.innerHTML = '';
+    const top = (arr, n) => arr.filter(x => x.label).sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts)).slice(0, n);
+    const lrs = top(sc.down.concat(sc.up), 3), mrs = mok ? top(m.reasons || [], 3) : [];
+    const add = (x, tag, txt) => { const li = document.createElement('li'); li.className = x.pts > 0 ? 'up' : x.pts < 0 ? 'down' : ''; if (tag) { const t = document.createElement('b'); t.textContent = tag + ' '; li.appendChild(t); } li.appendChild(document.createTextNode(txt)); ul.appendChild(li); };
+    const split = mok && Math.abs(sc.score - m.score) >= 25;
+    if (split) {
+      $('whyH').textContent = 'Why the scores split';
+      lrs.slice(0, 2).forEach(x => add(x, 'Longevity', plainReason(x, r)));
+      mrs.slice(0, 2).forEach(x => add(x, 'Macros', macReason(x)));
+      return;
+    }
+    const useM = mok && m.score < sc.score;
+    $('whyH').textContent = 'Why ' + (useM ? 'Macros ' + m.score : 'Longevity ' + sc.score);
+    const rs = useM ? mrs : lrs;
     if (!rs.length) rs.push({ pts: 0, label: 'Nothing notable either way' });
-    rs.forEach(x => { const li = document.createElement('li'); li.className = x.pts > 0 ? 'up' : x.pts < 0 ? 'down' : ''; li.textContent = plainReason(x, r); ul.appendChild(li); });
+    rs.forEach(x => add(x, '', useM ? macReason(x) : plainReason(x, r)));
   }
   let macBasis = 'srv';
   function fmtMac(v) { if (v == null || !isFinite(v)) return '–'; return Math.abs(v) >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10); }
@@ -360,7 +372,7 @@
   // ---------- similar products + healthier swaps ----------
   const FOOD_GROUPS = [['salmon', 'sardines', 'tuna', 'swordfish', 'eggs', 'chicken', 'beef', 'yogurt'], ['blueberries', 'strawberries', 'raspberries', 'apple', 'banana', 'avocado'], ['broccoli', 'spinach', 'kale', 'cauliflower', 'brussels', 'sweetpotato', 'mushrooms', 'tomato', 'garlic', 'kimchi'], ['lentils', 'chickpeas', 'blackbeans', 'quinoa', 'oats', 'rice'], ['almonds', 'walnuts', 'chia', 'evoo', 'darkchoc']];
   let swapsJson = null, simSeq = 0;
-  const loadSwapsJson = () => swapsJson || (swapsJson = fetch('lib/swaps.json?v=8.0').then(r => r.json()).catch(() => ({})));
+  const loadSwapsJson = () => swapsJson || (swapsJson = fetch('lib/swaps.json?v=9.0').then(r => r.json()).catch(() => ({})));
   function sbadge(s) { const [n, c] = bandOf(s); const b = document.createElement('span'); b.className = 'sbadge'; b.style.setProperty('--c', c); b.innerHTML = '<b></b><i></i>'; b.querySelector('b').textContent = s; b.querySelector('i').textContent = n; return b; }
   function thumbEl(it) {
     const th = document.createElement('span'); th.className = 'th';
@@ -377,7 +389,7 @@
     const gv = goal === 'muscle' ? 'muscle' : goal === 'weight' ? 'weight' : 'longevity';
     // similar row
     const row = $('simRow'); row.innerHTML = '';
-    d.similar.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.className = 'scard press'; b.innerHTML = '<span class="nm"></span><span class="br"></span><span class="mchips"></span>'; const th = thumbEl(it); th.appendChild(sbadge(it.score)); if (it.macro != null) { const n = document.createElement('span'); n.className = 'nbadge-sm'; const [, c] = macroBandPair(it.macro); n.style.setProperty('--c', c); n.innerHTML = '<b></b> Nutrition'; n.querySelector('b').textContent = it.macro; th.appendChild(n); } b.prepend(th); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = it.brand || ''; (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip'))); b.addEventListener('click', () => { haptic(); openItem(it); }); row.appendChild(b); });
+    d.similar.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.className = 'scard press'; b.innerHTML = '<span class="nm"></span><span class="br"></span><span class="mchips"></span>'; const th = thumbEl(it); th.appendChild(sbadge(it.score)); if (it.macro != null) { const n = document.createElement('span'); n.className = 'nbadge-sm'; const [, c] = macroBandPair(it.macro); n.style.setProperty('--c', c); n.innerHTML = '<b></b> Macros'; n.querySelector('b').textContent = it.macro; th.appendChild(n); } b.prepend(th); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = it.brand || ''; (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip'))); b.addEventListener('click', () => { haptic(); openItem(it); }); row.appendChild(b); });
     sm.hidden = !d.similar.length;
     // swaps
     const list = $('swapList'); list.innerHTML = ''; const swaps = XRaySimilar.partition(d.cur, d.pool, goal);
@@ -388,7 +400,7 @@
       b.innerHTML = '<span class="tx"><span class="nm"></span><span class="br"></span><span class="why"></span><span class="mchips"></span></span><span class="sc"><span class="dl"></span><span class="gs"></span></span>';
       b.prepend(thumbEl(it)); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = [it.brand, it.qty].filter(Boolean).join(' · '); b.querySelector('.why').textContent = [...new Set(String(it.why || '').split(' · '))].join(' · ');
       (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip')));
-      if (it.macro != null) { const g = b.querySelector('.gs'); g.textContent = (g.textContent ? g.textContent + ' · ' : '') + 'Nutrition ' + it.macro; }
+      if (it.macro != null) { const g = b.querySelector('.gs'); g.textContent = (g.textContent ? g.textContent + ' · ' : '') + 'Macros ' + it.macro; }
       const sc = b.querySelector('.sc'); sc.prepend(sbadge(it.score)); b.querySelector('.dl').textContent = '+' + it.delta + (gv === 'longevity' || goal === 'pregnancy' ? '' : ' ' + (gv === 'muscle' ? 'muscle' : 'weight'));
       if (gv !== 'longevity' && it[gv] != null) b.querySelector('.gs').textContent = (gv === 'muscle' ? '💪 ' : '⚖️ ') + it[gv];
       b.addEventListener('click', () => { haptic(); openItem(it); }); li.appendChild(b); list.appendChild(li);
@@ -782,7 +794,7 @@
         const [bn, bc] = bandOf(e.score != null ? e.score : 0);
         if (!el) {
           el = document.createElement('article'); el.className = 'cslide'; el.dataset.k = k;
-          el.innerHTML = '<button type="button" class="cimg press"><img alt="" width="780" height="679" draggable="false"></button><div class="cfoot"><div class="cmeta"><span class="cname"></span><span class="cchips"></span></div><span class="cbadges"><span class="cbadge"><b></b><i>Longevity</i></span><span class="cbadge nbadge"><b></b><i>Nutrition</i></span></span></div>';
+          el.innerHTML = '<button type="button" class="cimg press"><img alt="" width="780" height="679" draggable="false"></button><div class="cfoot"><div class="cmeta"><span class="cname"></span><span class="cchips"></span></div><span class="cbadges"><span class="cbadge"><b></b><i>Longevity</i></span><span class="cbadge nbadge"><b></b><i>Macros</i></span></span></div>';
           const im = el.querySelector('img'); im.dataset.src = `lib/hero-${k}.webp?v=6.1`; wireImg(im);
           el.querySelector('.cimg').setAttribute('aria-label', 'Open the ' + (e.name || k) + ' X-ray');
           el.querySelector('.cname').textContent = e.name || k;
@@ -791,7 +803,7 @@
         const badges = el.querySelectorAll('.cbadge');
         badges[0].style.setProperty('--c', bc); badges[0].querySelector('b').textContent = e.score != null ? e.score : ''; badges[0].querySelector('i').textContent = 'Longevity';
         const nb = badges[1];
-        if (e.macro != null) { const [, mc] = macroBandPair(e.macro); nb.hidden = false; nb.style.setProperty('--c', mc); nb.querySelector('b').textContent = e.macro; nb.querySelector('i').textContent = 'Nutrition'; }
+        if (e.macro != null) { const [, mc] = macroBandPair(e.macro); nb.hidden = false; nb.style.setProperty('--c', mc); nb.querySelector('b').textContent = e.macro; nb.querySelector('i').textContent = 'Macros'; }
         else nb.hidden = true;
         const ch = el.querySelector('.cchips'); ch.innerHTML = '';
         (e.mChips || []).slice(0, 3).forEach(c => { const x = document.createElement('span'); x.className = 'cchip ' + (c.kind || 'up'); x.textContent = c.label; ch.appendChild(x); });

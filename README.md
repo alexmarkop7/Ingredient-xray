@@ -1,6 +1,6 @@
 # Ingredient X-Ray
 
-Scan any food and see what's in it by weight, with a 0–100 Longevity Score and a Nutrition score. It's a static site on GitHub Pages. Rubric: [SCORING.md](SCORING.md).
+Scan any food and see what's in it by weight, with a 0–100 Longevity Score and a Macros score. It's a static site on GitHub Pages. Rubric: [SCORING.md](SCORING.md).
 
 ## Links
 

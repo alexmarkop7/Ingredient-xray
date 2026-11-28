@@ -8,13 +8,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="X-Ray">
-<title>Ingredient X-Ray · Longevity & Nutrition</title>
-<meta name="description" content="Scan any food. See what's really inside, plus a 0–100 Longevity Score and a Nutrition score.">
+<title>Ingredient X-Ray · Longevity & Macros</title>
+<meta name="description" content="Scan any food. See what's really inside, plus a 0–100 Longevity Score and a Macros score.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ingredient X-Ray">
 <meta property="og:url" content="https://alexmarkop7.github.io/Ingredient-xray/">
 <meta property="og:title" content="What's it really made of? · Ingredient X-Ray">
-<meta property="og:description" content="Scan any food. See what's inside by weight, plus a 0–100 Longevity Score and a Nutrition score. Free, no sign-up.">
+<meta property="og:description" content="Scan any food. See what's inside by weight, plus a 0–100 Longevity Score and a Macros score. Free, no sign-up.">
 <meta property="og:image" content="https://alexmarkop7.github.io/Ingredient-xray/og/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -27,7 +27,7 @@
 <link rel="icon" href="favicon.svg?v=3" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=8.0.0">
+<link rel="stylesheet" href="styles.css?v=9.0.0">
 </head>
 <body>
 <!-- HOME -->
@@ -48,7 +48,7 @@
       <div class="cstrip" id="cstrip" tabindex="0">
         <article class="cslide" data-k="pringles">
           <button type="button" class="cimg press" aria-label="Open the Pringles X-ray"><img src="lib/hero-pringles.webp?v=6.1" alt="Pringles next to a clear replica filled with its ingredients by weight" width="780" height="679" fetchpriority="high" draggable="false"></button>
-          <div class="cfoot"><div class="cmeta"><span class="cname">Pringles Original</span><span class="cchips"></span></div><span class="cbadges"><span class="cbadge" style="--c:#ff9f0a"><b>26</b><i>Longevity</i></span><span class="cbadge nbadge" style="--c:#ffd60a"><b>50</b><i>Nutrition</i></span></span></div>
+          <div class="cfoot"><div class="cmeta"><span class="cname">Pringles Original</span><span class="cchips"></span></div><span class="cbadges"><span class="cbadge" style="--c:#ff9f0a"><b>26</b><i>Longevity</i></span><span class="cbadge nbadge" style="--c:#ffd60a"><b>50</b><i>Macros</i></span></span></div>
         </article>
       </div>
       <div class="cdots" id="cdots" aria-hidden="true"><i class="on"></i></div>
@@ -91,8 +91,8 @@
     <p class="verdict" id="verdict"></p>
 
     <div class="card scorecard" id="scoreCard">
-      <div class="srow">
-        <div class="ringcol big">
+      <div class="rings">
+        <div class="ringcol">
           <div class="ringwrap">
             <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
               <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" id="rg0"/><stop offset="1" id="rg1"/></linearGradient></defs>
@@ -101,32 +101,33 @@
             </svg>
             <div class="ringnum"><span id="scoreNum">0</span></div>
           </div>
-          <div class="kicker">Longevity</div>
+          <div class="kicker">Longevity score</div>
           <div class="band" id="band"></div>
         </div>
-        <div class="whybox">
-          <div class="kicker" id="whyH">Why</div>
-          <ul class="whylist" id="whyList"></ul>
+        <div class="ringcol" id="macroCol">
+          <div class="ringwrap">
+            <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
+              <defs><linearGradient id="macroGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" id="mg0"/><stop offset="1" id="mg1"/></linearGradient></defs>
+              <circle cx="110" cy="110" r="94" class="track"/>
+              <circle cx="110" cy="110" r="94" class="prog" id="macroProg"/>
+            </svg>
+            <div class="ringnum"><span id="macroNum">–</span></div>
+          </div>
+          <div class="kicker">Macros score</div>
+          <div class="band" id="macroBand"></div>
         </div>
       </div>
-      <div class="nrow" id="macroCol">
-        <div class="ringwrap sm">
-          <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
-            <defs><linearGradient id="macroGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" id="mg0"/><stop offset="1" id="mg1"/></linearGradient></defs>
-            <circle cx="110" cy="110" r="94" class="track"/>
-            <circle cx="110" cy="110" r="94" class="prog" id="macroProg"/>
-          </svg>
-          <div class="ringnum"><span id="macroNum">–</span></div>
-        </div>
-        <div class="nmeta"><div class="kicker">Nutrition</div><div class="nband" id="macroBand"></div></div>
-        <div class="rchips mchips" id="macroChips"></div>
+      <div class="whybox">
+        <div class="kicker" id="whyH">Why</div>
+        <ul class="whylist" id="whyList"></ul>
       </div>
-      <p class="macmiss" id="macroMiss" hidden>Nutrition data incomplete</p>
+      <div class="rchips mchips" id="macroChips"></div>
+      <p class="macmiss" id="macroMiss" hidden>Macros data incomplete</p>
       <div id="macroBlock">
         <div class="macbar-head">
           <div class="macsplit" id="macSplit" aria-hidden="true"><i class="p"></i><i class="c"></i><i class="f"></i></div>
           <div class="macleg" id="macLeg"></div>
-          <div class="mactog" role="tablist" aria-label="Nutrition basis">
+          <div class="mactog" role="tablist" aria-label="Macros basis">
             <button type="button" class="on" id="macSrv" aria-selected="true">Per serving</button>
             <button type="button" id="mac100" aria-selected="false">Per 100 g</button>
           </div>
@@ -192,7 +193,7 @@
       <h4>Longevity score</h4>
       <ul class="reasons" id="reasons"></ul>
       <div id="macroDetail">
-        <h4>Nutrition score</h4>
+        <h4>Macros score</h4>
         <ul class="reasons" id="macroReasons"></ul>
       </div>
       <div id="goalDetail" hidden>
@@ -284,8 +285,8 @@
   <h2>How we score</h2>
   <div class="how">
     <div class="howrow"><span class="ti mint">🌱</span><div><b>Longevity starts at 72</b><br><span class="fine">a plain whole food. Loses points for ultra-processing, added sugar, trans fat, additives, salt. Gains for fiber, protein and staple foods.</span></div></div>
-    <div class="howrow"><span class="ti lav">💪</span><div><b>Nutrition is a second 0–100</b><br><span class="fine">protein and fiber up; added sugar, trans fat, saturated fat and sodium down. Chips use FDA/EU-style thresholds (High protein, Low sugar, and so on).</span></div></div>
-    <div class="howrow"><span class="ti peach">➖</span><div><b>Two scores, two jobs</b><br><span class="fine">Longevity cares about processing and additives. Nutrition is the macro profile of this serving. A protein bar can score well on Nutrition and poorly on Longevity.</span></div></div>
+    <div class="howrow"><span class="ti lav">💪</span><div><b>Macros is a second 0–100</b><br><span class="fine">protein and fiber up; added sugar, trans fat, saturated fat and sodium down. Chips use FDA/EU-style thresholds (High protein, Low sugar, and so on).</span></div></div>
+    <div class="howrow"><span class="ti peach">➖</span><div><b>Two scores, two jobs</b><br><span class="fine">Longevity cares about processing and additives. Macros is the macro profile of this serving. A protein bar can score well on Macros and poorly on Longevity.</span></div></div>
     <div class="howrow"><span class="ti mint">🛡️</span><div><b>Allergy flags</b><br><span class="fine">We check the listed ingredients and allergen tags for what you flag. We can miss things, so always read the label.</span></div></div>
     <p class="callout">Estimate · not medical advice · inspired by longevity research, not endorsed by Bryan Johnson or anyone cited.</p>
     <details class="more"><summary>Sources</summary>
@@ -369,14 +370,14 @@
 <canvas id="story" width="1080" height="1920" hidden></canvas>
 
 <!-- zxing (barcode fallback) and tesseract (label reader) load on demand -->
-<script src="analytics.js?v=8.0.0"></script>
-<script src="estimator.js?v=8.0.0"></script>
-<script src="label.js?v=8.0.0"></script>
-<script src="score.js?v=8.0.0"></script>
-<script src="profile.js?v=8.0.0"></script>
-<script src="foods.js?v=8.0.0"></script>
-<script src="similar.js?v=8.0.0"></script>
-<script src="render.js?v=8.0.0"></script>
-<script src="app.js?v=8.0.0"></script>
+<script src="analytics.js?v=9.0.0"></script>
+<script src="estimator.js?v=9.0.0"></script>
+<script src="label.js?v=9.0.0"></script>
+<script src="score.js?v=9.0.0"></script>
+<script src="profile.js?v=9.0.0"></script>
+<script src="foods.js?v=9.0.0"></script>
+<script src="similar.js?v=9.0.0"></script>
+<script src="render.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
 </body>
 </html>
