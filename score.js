@@ -231,16 +231,141 @@
 
     reasons.sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts));
     const band = total >= 80 ? { name: 'Thrive', color: '#30d158' } : total >= 60 ? { name: 'Good', color: '#a3d930' } : total >= 40 ? { name: 'Okay', color: '#ffd60a' } : total >= 20 ? { name: 'Limit', color: '#ff9f0a' } : { name: 'Avoid', color: '#ff453a' };
+    const macros = buildMacros(product, { added, beverage: C.beverage, pho: anyIng(HYDRO), nova, txt: C.txt });
     return {
       score: total, band, base, nova, novaLabel, novaGuessed, reasons,
-      up: reasons.filter(r => r.pts > 0).slice(0, 3), down: reasons.filter(r => r.pts < 0).slice(0, 3), pregnancy: preg, pregLens, goals,
+      up: reasons.filter(r => r.pts > 0).slice(0, 3), down: reasons.filter(r => r.pts < 0).slice(0, 3), pregnancy: preg, pregLens, goals, macros,
     };
+  }
+
+  function macroBandOf(s) {
+    return s >= 80 ? { name: 'Excellent', color: '#30d158' } : s >= 60 ? { name: 'Good', color: '#a3d930' } : s >= 40 ? { name: 'Okay', color: '#ffd60a' } : s >= 20 ? { name: 'Fair', color: '#ff9f0a' } : { name: 'Poor', color: '#ff453a' };
+  }
+  function buildMacros(product, ctx) {
+    ctx = ctx || {};
+    const n = product.nutriments || {};
+    const num = k => {
+      if (n[k] != null && isFinite(+n[k])) return +n[k];
+      const prep = k.includes('_100g') ? k.replace('_100g', '_prepared_100g') : null;
+      if (prep && n[prep] != null && isFinite(+n[prep])) return +n[prep];
+      return null;
+    };
+
+    const prot = num('proteins_100g'), carb = num('carbohydrates_100g'), fat = num('fat_100g');
+    const fib = num('fiber_100g'), sug = num('sugars_100g'); let sat = num('saturated-fat_100g');
+    if (sat != null && fat != null && sat > fat + 0.2) sat = null;
+    let trans = num('trans-fat_100g');
+    let kcal = num('energy-kcal_100g');
+    if (kcal == null) {
+      const kj = num('energy_100g');
+      if (kj != null) kcal = kj / 4.184;
+      else if (prot != null || fat != null || carb != null) kcal = (prot || 0) * 4 + (fat || 0) * 9 + Math.max(0, (carb || 0) - (fib || 0)) * 4 + (fib || 0) * 2;
+    }
+    let saltG = num('salt_100g'), sodiumG = num('sodium_100g');
+    // OFF sometimes stores mg as g (e.g. a soda with "salt_100g: 31"). Real foods almost never exceed 25 g salt or 10 g sodium per 100 g.
+    if (saltG != null && saltG > 25) saltG = saltG / 1000;
+    if (sodiumG != null && sodiumG > 10) sodiumG = sodiumG / 1000;
+    const sodium = sodiumG != null ? sodiumG * 1000 : (saltG != null ? saltG * 400 : null);
+    const beverage = !!ctx.beverage || !!product._beverage || /en:(beverages|sodas|soft-drinks|carbonated-drinks|colas|energy-drinks|iced-teas|juices|waters|drinks)\b/.test((product.categories_tags || []).join(' '));
+    const unit = beverage ? 'ml' : 'g';
+    const sgn = (product.serving_quantity != null && +product.serving_quantity > 0) ? +product.serving_quantity : null;
+    const srv = product._serving || sgn || (beverage ? 240 : 100);
+    const srvKnown = !!(product._serving || sgn);
+    const pho = !!ctx.pho || /hydrogenated|shortening/.test(ctx.txt || product.ingredients_text_en || product.ingredients_text || '');
+    let added = ctx.added;
+    if (added == null) added = product._whole ? 0 : num('added-sugars_100g');
+    if (added != null && sug != null && added > sug) added = sug;
+    const hasCore = kcal != null && (prot != null || carb != null || fat != null);
+    const per = mul => ({
+      kcal: kcal == null ? null : kcal * mul, protein: prot == null ? null : prot * mul, carbs: carb == null ? null : carb * mul,
+      fat: fat == null ? null : fat * mul, sugars: sug == null ? null : sug * mul, fiber: fib == null ? null : fib * mul,
+      sat: sat == null ? null : sat * mul, trans: trans == null ? null : trans * mul, sodium: sodium == null ? null : sodium * mul,
+      added: added == null ? null : added * mul
+    });
+    const per100 = per(1), perServing = per(srv / 100);
+    const pKcal = prot != null ? prot * 4 : 0, fKcal = fat != null ? fat * 9 : 0;
+    const cKcal = carb != null ? Math.max(0, carb - (fib || 0)) * 4 + (fib || 0) * 2 : Math.max(0, (kcal || 0) - pKcal - fKcal);
+    const splitTot = pKcal + cKcal + fKcal;
+    const split = splitTot > 1 ? { protein: pKcal / splitTot, carbs: cKcal / splitTot, fat: fKcal / splitTot } : null;
+    const empty = { ok: false, score: null, band: null, chips: [], reasons: [], srv, unit, srvKnown, per100, perServing, split, message: 'Nutrition data incomplete' };
+    if (!hasCore) return empty;
+
+    const reasons = [];
+    const put = (pts, label, detail) => { if (Math.abs(pts) >= 0.5) reasons.push({ pts: Math.round(pts), label, detail, kind: pts > 0 ? 'up' : 'down' }); };
+    const ppk = kcal >= 10 && prot != null ? prot / kcal * 100 : 0;
+    const fpk = kcal >= 10 && fib != null ? fib / kcal * 100 : 0;
+    const apk = kcal >= 10 && added != null ? added / kcal * 100 : 0;
+    const satpk = kcal >= 10 && sat != null ? sat / kcal * 100 : 0;
+    const napk = kcal >= 10 && sodium != null ? sodium / kcal * 100 : 0;
+    const zeroCal = beverage && kcal <= 5;
+    let raw = 50;
+    if (zeroCal) {
+      raw = 52;
+      put(2, 'Near-zero calories', 'No meaningful energy, protein or fiber — a hydration choice, not a food.');
+      if (sodium != null && sodium > 40) { const p = Math.min(8, (sodium - 40) / 10); raw -= p; put(-p, 'Sodium in a diet drink', 'Some zero-calorie drinks are salted.'); }
+    } else {
+      const pPts = Math.min(28, ppk * 2.5); raw += pPts; if (pPts) put(pPts, `Protein density · ${ppk.toFixed(1)} g/100 kcal`, 'Grams of protein per 100 kcal. 10 g/100 kcal earns the full +28.');
+      if (fib != null) { const fPts = Math.min(16, fpk * 3.2); raw += fPts; if (fPts) put(fPts, `Fiber density · ${fpk.toFixed(1)} g/100 kcal`, '5 g fiber per 100 kcal earns the full +16.'); }
+      if (added != null && added > 0.3) { const aPts = Math.min(25, apk * 2); raw -= aPts; put(-aPts, `Added sugar · ${apk.toFixed(1)} g/100 kcal`, '12.5 g added sugar per 100 kcal (half the energy) is a −25.'); }
+      if (sat != null) {
+        const sPts = satpk <= 1 ? satpk * 1.5 : 1.5 + (satpk - 1) * 3.4;
+        const cap = Math.min(15, sPts); raw -= cap; if (cap) put(-cap, `Saturated fat · ${satpk.toFixed(1)} g/100 kcal`, 'Penalty starts slowly, then rises above 1 g sat fat per 100 kcal (AHA: keep sat fat low).');
+      }
+      if (sodium != null) {
+        const nPts = napk <= 80 ? 0 : Math.min(15, (napk - 80) / 320 * 15);
+        raw -= nPts; if (nPts) put(-nPts, `Sodium · ${napk.toFixed(0)} mg/100 kcal`, 'Penalty starts above 80 mg per 100 kcal; 400 mg/100 kcal is a −15.');
+      }
+    }
+    const transSrv = trans != null ? trans * srv / 100 : null;
+    if (pho || (transSrv != null && transSrv >= 0.5)) {
+      const tPts = 25;
+      raw -= tPts; put(-tPts, pho ? 'Partially hydrogenated oil (trans fat)' : `Trans fat · ${transSrv.toFixed(1)} g/serving`, 'Industrial trans fat raises heart risk; FDA removed PHOs from GRAS. Amounts under 0.5 g/serving can be labeled 0 g.');
+    }
+    if (!zeroCal && prot != null) { const sPts = Math.min(12, prot * srv / 100 * 0.4); raw += sPts; if (sPts) put(sPts, `Protein per serving · ${(prot * srv / 100).toFixed(0)} g`, 'A typical serving. About 25–30 g is a full +10 to +12.'); }
+    if (!zeroCal && added != null && added * srv / 100 >= 12) { const p = Math.min(10, (added * srv / 100 - 8) / 2); raw -= p; put(-p, `A lot of added sugar in one serving · ${(added * srv / 100).toFixed(0)} g`, 'One serving already uses a large share of a day’s added-sugar budget (AHA).'); }
+    if (!zeroCal && sodium != null && sodium * srv / 100 >= 600) { const p = Math.min(8, (sodium * srv / 100 - 400) / 50); raw -= p; put(-p, `High sodium in one serving · ${Math.round(sodium * srv / 100)} mg`, 'FDA “high” sodium is 460 mg (20% DV) per serving.'); }
+
+    const score = Math.max(1, Math.min(100, Math.round(raw)));
+    reasons.sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts));
+    const chips = pickMacroChips({ prot, fib, sug, added, sat, trans, sodium, kcal, srv, unit, beverage, pho, nova: ctx.nova, whole: !!product._whole, zeroCal });
+    return { ok: true, score, band: macroBandOf(score), chips, reasons, srv, unit, srvKnown, per100, perServing, split, added, pho };
+  }
+  function pickMacroChips(d) {
+    const srv = d.srv, u = v => v == null ? null : v * srv / 100;
+    const pS = u(d.prot), fS = u(d.fib), sugS = u(d.sug), addS = u(d.added), satS = u(d.sat), tS = u(d.trans), naS = u(d.sodium), kS = u(d.kcal);
+    const energyP = d.kcal >= 5 && d.prot != null ? d.prot * 4 / d.kcal : 0;
+    const satShare = d.kcal >= 5 && d.sat != null ? d.sat * 9 / d.kcal : 0;
+    const list = [];
+    const add = (key, label, kind, pri) => list.push({ key, label, kind, pri });
+    if (d.pho || (tS != null && tS >= 0.5)) add('trans', 'Contains trans fat', 'down', 100);
+    else if (!d.whole && d.trans === 0 && !d.pho) add('notrans', 'No trans fat', 'up', 28);
+    if (pS != null && (pS >= 10 || (energyP >= 0.20 && pS >= 8))) add('hp', 'High protein', 'up', 80);
+    else if (pS != null && (pS >= 5 || (energyP >= 0.12 && pS >= 3))) add('gp', 'Good source of protein', 'up', 58);
+    const highSug = (addS != null && addS >= 10) || (d.added != null && d.added >= (d.beverage ? 8 : 15)) || (d.beverage && d.sug != null && d.sug >= 8);
+    const lowSug = !highSug && d.sug != null && (d.beverage ? d.sug <= 2.5 : d.sug <= 5) && (addS == null || addS <= 2.5);
+    if (highSug) add('hs', 'High sugar', 'down', 86);
+    else if (lowSug) add('ls', 'Low sugar', 'up', 40);
+    if (fS != null && (fS >= 5 || (d.fib != null && d.fib >= 6))) add('hf', 'High fiber', 'up', 70);
+    if (naS != null && (naS >= 460 || (d.sodium != null && d.sodium >= 600))) add('hn', 'High sodium', 'down', 76);
+    else if (naS != null && naS <= 140 && d.sodium != null && d.sodium <= 120) add('ln', 'Low sodium', 'up', 46);
+    if (satS != null && satS >= 4) add('hsat', 'High sat fat', 'down', 74);
+    else if (satS != null && satS <= 1 && satShare <= 0.15) add('lsat', 'Low sat fat', 'up', 44);
+    if (kS != null && ((d.beverage && d.kcal <= 20) || (!d.beverage && kS <= 40 && d.kcal != null && d.kcal <= 80))) add('lc', 'Low calorie', 'up', 62);
+    list.sort((a, b) => b.pri - a.pri);
+    const hasBad = list.some(c => c.kind === 'down' && c.pri >= 70);
+    const out = [];
+    for (const c of list) {
+      if (out.length >= 5) break;
+      if (hasBad && c.kind === 'up' && c.pri <= 46) continue;
+      out.push(c);
+    }
+    return out;
   }
   const CHIPS = [[/sugary drink|added sugar/i, 'Added sugar'], [/ultra-processed/i, 'Ultra-processed'], [/^processed|culinary/i, 'Processed'], [/high-fructose/i, 'Corn syrup'], [/sweetener/i, 'Sweetener'],
     [/hydrogenated/i, 'Trans fat'], [/seed oil/i, 'Seed oil'], [/palm/i, 'Palm oil'], [/saturated/i, 'Sat. fat'], [/emulsifier/i, 'Emulsifiers'], [/colou?r/i, 'Coloring'], [/preserv/i, 'Preservatives'],
     [/processed meat/i, 'Processed meat'], [/alcohol/i, 'Alcohol'], [/flavors/i, 'Flavorings'], [/sodium/i, 'Salty'], [/fiber/i, 'Fiber'], [/protein/i, 'Protein'], [/staple|longevity foods/i, 'Longevity food'],
     [/sometimes/i, 'Sometimes food'], [/organic/i, 'Organic'], [/clean/i, 'Clean label'], [/polyphenol/i, 'Polyphenols']];
   function chipOf(l) { for (const [re, c] of CHIPS) if (re.test(l)) return c; return l.split('·')[0].trim(); }
-  const api = { score };
+  const api = { score, macros: buildMacros, macroBandOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.XRayScore = api;
 })(typeof self !== 'undefined' ? self : this);

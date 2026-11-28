@@ -82,8 +82,46 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 @keyframes cardIn { from { opacity: 0; transform: translateY(16px) scale(.985); } to { opacity: 1; transform: none; } }
 .xcard { padding: 8px; }
 #poster { width: 100%; height: auto; border-radius: 20px; display: block; background: #111; }
-.scorecard { display: flex; align-items: center; gap: 18px; }
-.ringwrap { position: relative; width: 118px; height: 118px; flex: none; }
+.scorecard { display: flex; flex-direction: column; gap: 12px; padding: 16px 14px 14px; }
+.rings { display: flex; justify-content: space-around; align-items: flex-start; gap: 6px; }
+.ringcol { display: flex; flex-direction: column; align-items: center; gap: 1px; flex: 1; min-width: 0; }
+.ringwrap { position: relative; width: 104px; height: 104px; flex: none; }
+.ringcol .kicker { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; margin-top: 4px; }
+.ringcol .band { font-size: 22px; margin: 0; text-align: center; line-height: 1.05; }
+.ringnum span { font-size: 38px !important; }
+.mchips { justify-content: center; }
+.macmiss { margin: 0; text-align: center; color: rgba(255,255,255,.5); font-size: 13px; font-weight: 700; }
+.macbar-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.macsplit { display: flex; height: 8px; border-radius: 4px; overflow: hidden; flex: 1; min-width: 72px; background: rgba(255,255,255,.08); }
+.macsplit i { display: block; height: 100%; }
+.macsplit .p { background: #30d158; }
+.macsplit .c { background: #5ac8ff; }
+.macsplit .f { background: #ffb340; }
+.macleg { font-size: 10px; font-weight: 800; letter-spacing: .02em; color: rgba(255,255,255,.5); white-space: nowrap; }
+.mactog { display: inline-flex; margin-left: auto; background: rgba(255,255,255,.07); border-radius: 999px; padding: 2px; }
+.mactog button { border: 0; background: none; color: rgba(255,255,255,.5); font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 999px; }
+.mactog button.on { background: #fff; color: #0b0b0c; }
+.macrow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; text-align: center; }
+.macrow b { display: block; font-family: var(--anton); font-weight: 400; font-size: 20px; letter-spacing: .01em; line-height: 1.05; }
+.macrow i { font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.45); }
+.macnote { margin: 2px 0 0; font-size: 11px; color: rgba(255,255,255,.4); text-align: center; }
+.rchip.mch { font-size: 11px !important; padding: 4px 8px; }
+.cfoot { align-items: flex-start; }
+.cmeta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cbadges { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.cbadge.nbadge { padding: 3px 8px 3px 7px; }
+.cbadge.nbadge b { font-size: 16px; }
+.cchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.cchip { font-size: 10px; font-weight: 800; letter-spacing: .02em; padding: 2px 7px; border-radius: 999px; }
+.cchip.up { color: #30d158; background: rgba(48,209,88,.14); }
+.cchip.down { color: #ff453a; background: rgba(255,69,58,.14); }
+.cchip.amb { color: #ffb340; background: rgba(255,179,64,.14); }
+.scard .mchips, .swap .mchips { justify-content: flex-start; gap: 3px; margin-top: 1px; }
+.scard .cchip, .swap .cchip { font-size: 9.5px; padding: 1px 6px; }
+.nbadge-sm { display: inline-flex; align-items: baseline; gap: 3px; font-size: 11px; font-weight: 800; color: rgba(255,255,255,.6); }
+.nbadge-sm b { font-family: var(--anton); font-weight: 400; font-size: 14px; color: var(--c, #fff); }
+.scard .nbadge-sm { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,.62); padding: 2px 6px; border-radius: 3px; }
+
 .ring { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 18; }
 .ring .track { stroke: var(--fill); }

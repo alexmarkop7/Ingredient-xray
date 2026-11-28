@@ -147,3 +147,57 @@ All candidates are real Open Food Facts products. Each is fetched and scored by 
 The home screen swipes through the library: the popular packaged foods (Pringles first), mixed with healthier whole foods (Greek yogurt, wild salmon, eggs, blueberries, oats, almonds). Each card shows its Longevity score badge, and tapping opens the full result. Scores are the same estimator output as the result screen.
 
 Longevity scores are estimates from public data. They are not medical advice and not an endorsement by or affiliation with any person or protocol.
+
+
+## Nutrition score (v7)
+
+A second 0–100 number, shown next to the Longevity ring on every result. It is only about the nutrient profile — protein and fiber up; added sugar, trans fat, saturated fat and sodium down. Processing, additives and “longevity staple” foods do **not** go into this number (that’s the Longevity score). A whey protein bar can score well here and poorly on Longevity.
+
+Starts at 50. Uses per-100-kcal densities so a 28 g bag of chips and a 170 g cup of yogurt can be compared, plus a small per-serving adjustment for how much you actually eat. Serving size is the label serving when Open Food Facts has one, else 240 ml for drinks, 100 g for food, or a typical serving for whole foods.
+
+| Component | Points |
+|---|---|
+| Protein density: g protein per 100 kcal × 2.5 | up to +28 (10 g/100 kcal = full) |
+| Fiber density: g fiber per 100 kcal × 3.2 | up to +16 (5 g/100 kcal = full) |
+| Added sugar density: g per 100 kcal × 2 | up to −25 (12.5 g/100 kcal, half the energy, is a full −25) |
+| Saturated fat: slow start, then steeper above 1 g/100 kcal | up to −15 |
+| Sodium: penalty starts above 80 mg/100 kcal | up to −15 at 400 mg/100 kcal |
+| Trans fat ≥ 0.5 g/serving, or partially hydrogenated oil in the ingredients | −25 |
+| Protein per serving: g × 0.4 | up to +12 (about 25–30 g) |
+| A lot of added sugar in one serving (≥ 12 g) | up to −10 |
+| High sodium in one serving (≥ 600 mg) | up to −8 |
+
+Near-zero-calorie drinks start at 52 (a hydration choice, not a food) with a small sodium penalty if they’re salty. Scores are clamped to 1–100.
+
+Bands (same color breaks as Longevity, different names): **Excellent** 80–100, **Good** 60–79, **Okay** 40–59, **Fair** 20–39, **Poor** 1–19.
+
+If energy and at least one of protein, carbs or fat are missing, we show “Nutrition data incomplete” and no number. Some boxed mixes only publish “as prepared” values; we use those when the as-sold numbers are missing. Open Food Facts sometimes stores milligrams as grams (for example a soda with “31 g salt / 100 ml”). If salt > 25 g or sodium > 10 g per 100 g, we treat that as a unit error and divide by 1,000. Added sugar is capped at total sugar when the two disagree.
+
+Natural sugar in whole fruit and plain unsweetened dairy is not treated as added sugar.
+
+### Claim chips (max five, most relevant)
+
+Green for a good claim, red for a bad one. Thresholds follow FDA nutrient-content claims where they exist, and EU 1924/2006 where FDA has no equivalent (low sugar, high fibre per 100 g).
+
+| Chip | When |
+|---|---|
+| High protein | ≥ 10 g/serving (FDA “excellent source,” 20% DV) or ≥ 20% of energy from protein and ≥ 8 g/serving (EU “high protein,” with a gram floor so watery vegetables don’t qualify) |
+| Good source of protein | ≥ 5 g/serving (FDA 10–19% DV) or ≥ 12% of energy and ≥ 3 g/serving, and not already “High” |
+| Low sugar | EU: ≤ 5 g total sugar/100 g (solids) or ≤ 2.5 g/100 ml (drinks), and not High sugar |
+| High sugar | ≥ 10 g added sugar/serving, or ≥ 15 g added/100 g food, or ≥ 8 g sugar/100 ml drink |
+| High fiber | ≥ 5 g/serving (FDA) or ≥ 6 g/100 g (EU “high fibre”) |
+| Low sodium | ≤ 140 mg/serving (FDA) and ≤ 120 mg/100 g (EU) |
+| High sodium | ≥ 460 mg/serving (FDA 20% DV) or ≥ 600 mg/100 g |
+| Low sat fat | ≤ 1 g/serving and ≤ 15% of calories from sat fat (FDA) |
+| High sat fat | ≥ 4 g/serving (FDA 20% DV of 20 g) |
+| Low calorie | ≤ 40 kcal/serving **and** ≤ 80 kcal/100 g for food (FDA serving cap plus a density floor, so a tablespoon of ketchup doesn’t qualify); drinks ≤ 20 kcal/100 ml (EU) |
+| No trans fat | 0 g trans fat on the label, no partially hydrogenated oil, and only shown on packaged foods |
+| Contains trans fat | ≥ 0.5 g trans fat **per serving** (the FDA labeling threshold; less than that may be labeled 0 g) or partially hydrogenated oil in the ingredients, even if the label says 0 g |
+
+We hide weak “low” chips (low sodium, low sat fat) when a strong negative (high sugar, trans fat, high sodium) is already the story.
+
+### Macro row
+
+Per serving (default) or per 100 g / 100 ml: calories, protein, carbs, fat, sugar, fiber, plus a mini stacked bar of the protein / carb / fat calorie split (protein × 4, available carbs × 4 + fiber × 2, fat × 9). The Nutrition score, the chips and a compact badge also appear on home carousel cards, on similar/swap items, and on the share card.
+
+Longevity and Nutrition scores are estimates from public data. They are not medical advice and not an endorsement by or affiliation with any person or protocol.

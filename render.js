@@ -492,28 +492,42 @@
     let fs = 70; const t = String(opt.title || opt.product.product_name || 'This food').toUpperCase();
     do { ctx.font = `${fs}px ${ANTON}`; fs -= 2; } while (ctx.measureText(t).width > 940 && fs > 40);
     ctx.fillText(wrap(ctx, t, 940, 1)[0], 70, 150);
-    // score block
-    ctx.font = `230px ${ANTON}`; ctx.fillStyle = sc.band.color; ctx.fillText(String(sc.score), 62, 420);
-    const nw = ctx.measureText(String(sc.score)).width;
-    ctx.font = `52px ${ANTON}`; ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillText('/100', 74 + nw, 420);
-    ctx.font = `92px ${ANTON}`; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'right'; ctx.fillText(sc.band.name.toUpperCase(), SW - 70, 330);
-    ctx.font = `800 28px ${SANS}`; ctx.fillStyle = '#8d8d94'; if ('letterSpacing' in ctx) ctx.letterSpacing = '3px'; ctx.fillText('LONGEVITY SCORE', SW - 70, 386); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    // two scores: longevity left, nutrition right
+    const mac = sc.macros || {};
+    const drawScore = (x, y, num, label, band, color, align) => {
+      ctx.textAlign = align; ctx.font = `200px ${ANTON}`; ctx.fillStyle = color || '#8d8d94';
+      const t = num == null ? '–' : String(num);
+      ctx.fillText(t, x, y);
+      const nw = ctx.measureText(t).width;
+      ctx.font = `44px ${ANTON}`; ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      if (align === 'left') ctx.fillText('/100', x + nw + 10, y);
+      else ctx.fillText('/100', x, y);
+      ctx.font = `72px ${ANTON}`; ctx.fillStyle = '#ffffff'; ctx.fillText((band || '').toUpperCase(), x, y - 118);
+      ctx.font = `800 24px ${SANS}`; ctx.fillStyle = '#8d8d94'; if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+      ctx.fillText(label, x, y + 48); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    };
+    drawScore(70, 400, sc.score, 'LONGEVITY', sc.band.name, sc.band.color, 'left');
+    ctx.textAlign = 'right';
+    if (mac.ok) drawScore(SW - 70, 400, mac.score, 'NUTRITION', mac.band.name, mac.band.color, 'right');
+    else drawScore(SW - 70, 400, null, 'NUTRITION', 'INCOMPLETE', '#8d8d94', 'right');
+    ctx.textAlign = 'left';
     if (opt.goalPill) {
       ctx.font = `800 30px ${SANS}`; ctx.textAlign = 'center'; const gw = ctx.measureText(opt.goalPill.text).width + 60;
-      ctx.save(); ctx.translate(70 + gw / 2, 196); ctx.transform(1, 0, -0.18, 1, 0, 0); ctx.fillStyle = opt.goalPill.color; ctx.fillRect(-gw / 2, -29, gw, 58); ctx.restore();
-      ctx.fillStyle = '#0a0a0b'; ctx.fillText(opt.goalPill.text, 70 + gw / 2, 207); ctx.textAlign = 'left';
+      ctx.save(); ctx.translate(70 + gw / 2, 168); ctx.transform(1, 0, -0.18, 1, 0, 0); ctx.fillStyle = opt.goalPill.color; ctx.fillRect(-gw / 2, -29, gw, 58); ctx.restore();
+      ctx.fillStyle = '#0a0a0b'; ctx.fillText(opt.goalPill.text, 70 + gw / 2, 179); ctx.textAlign = 'left';
     }
     // render
-    const top = 470, pw = 960, ph = pw * 1240 / 1080;
-    ctx.save(); roundRect(ctx, (SW - pw) / 2, top, pw, ph, 30); ctx.clip(); ctx.drawImage(pc, 0, 0, 1080, 1240, (SW - pw) / 2, top, pw, ph); ctx.restore();
-    // reasons
-    const chips = sc.reasons.slice(0, 2); ctx.font = `800 32px ${SANS}`; ctx.textAlign = 'center';
-    const cw2 = chips.map(r => ctx.measureText((r.pts > 0 ? '↑ ' : '↓ ') + r.chip.toUpperCase()).width + 56), gap = 18;
-    let x = SW / 2 - (cw2.reduce((a, v) => a + v, 0) + gap * (chips.length - 1)) / 2; const yC = top + ph + 74;
+    const top = 500, pw = 960, ph = pw * 1180 / 1080;
+    ctx.save(); roundRect(ctx, (SW - pw) / 2, top, pw, ph, 30); ctx.clip(); ctx.drawImage(pc, 0, 0, 1080, 1180, (SW - pw) / 2, top, pw, ph); ctx.restore();
+    // nutrition chips (fall back to longevity reasons)
+    const chips = (mac.ok && mac.chips && mac.chips.length ? mac.chips.slice(0, 4).map(c => ({ text: c.label, kind: c.kind })) : sc.reasons.slice(0, 2).map(r => ({ text: (r.pts > 0 ? '↑ ' : '↓ ') + r.chip, kind: r.pts > 0 ? 'up' : 'down' })));
+    ctx.font = `800 30px ${SANS}`; ctx.textAlign = 'center';
+    const cw2 = chips.map(r => ctx.measureText(r.text.toUpperCase()).width + 50), gap = 14;
+    let x = SW / 2 - (cw2.reduce((a, v) => a + v, 0) + gap * Math.max(0, chips.length - 1)) / 2; const yC = top + ph + 70;
     chips.forEach((r, i) => {
-      const col = r.pts > 0 ? '#45cf8c' : '#ff6b5e';
-      ctx.save(); ctx.translate(x + cw2[i] / 2, yC - 6); ctx.transform(1, 0, -0.18, 1, 0, 0); ctx.fillStyle = col; ctx.fillRect(-cw2[i] / 2, -32, cw2[i], 64); ctx.restore();
-      ctx.fillStyle = '#0a0a0b'; ctx.fillText((r.pts > 0 ? '↑ ' : '↓ ') + r.chip.toUpperCase(), x + cw2[i] / 2, yC + 6); x += cw2[i] + gap;
+      const col = r.kind === 'up' ? '#45cf8c' : r.kind === 'amb' ? '#ffb340' : '#ff6b5e';
+      ctx.save(); ctx.translate(x + cw2[i] / 2, yC - 6); ctx.transform(1, 0, -0.18, 1, 0, 0); ctx.fillStyle = col; ctx.fillRect(-cw2[i] / 2, -30, cw2[i], 60); ctx.restore();
+      ctx.fillStyle = '#0a0a0b'; ctx.fillText(r.text.toUpperCase(), x + cw2[i] / 2, yC + 6); x += cw2[i] + gap;
     });
     ctx.fillStyle = '#76767d'; ctx.font = `600 26px ${SANS}`; ctx.fillText('Estimate · not medical advice', SW / 2, SH - 92);
     ctx.fillStyle = '#ffffff'; ctx.font = `800 28px ${SANS}`; ctx.fillText(opt.url || 'alexmarkop7.github.io/Ingredient-xray', SW / 2, SH - 48);

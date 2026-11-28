@@ -107,7 +107,7 @@
   }
 
   // ---------- lookup ----------
-  const OFF_FIELDS = 'code,product_name,product_name_en,generic_name,brands,quantity,product_quantity,categories_tags,compared_to_category,packaging_tags,packaging,lang,lc,image_front_url,image_url,image_front_small_url,ingredients,ingredients_text,ingredients_text_en,nutriments,nutrition_data_per,ingredients_n,states_tags,nova_group,additives_tags,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags';
+  const OFF_FIELDS = 'code,product_name,product_name_en,generic_name,brands,quantity,product_quantity,categories_tags,compared_to_category,packaging_tags,packaging,lang,lc,image_front_url,image_url,image_front_small_url,ingredients,ingredients_text,ingredients_text_en,nutriments,nutrition_data_per,ingredients_n,states_tags,nova_group,additives_tags,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags,serving_quantity,serving_size,nutrition_data_per';
   let proxyOK = null; const cache = new Map();
   async function fetchProduct(code) {
     if (cache.has(code)) return cache.get(code);
@@ -175,17 +175,17 @@
     let brand = p.brands && p.brands.split(',')[0].trim();
     if (brand && brand === brand.toUpperCase()) brand = brand.toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase());
     $('pName').textContent = p.product_name || (p._fromLabel ? 'From your label' : 'Product');
-    $('pBrand').textContent = p._whole ? 'Whole food · per 100 g' : p._fromLabel ? 'Read from a label photo' : [brand, p.quantity].filter(Boolean).join(' · ') || ('Barcode ' + p.code);
+    const mac = sc.macros || {};
+    $('pBrand').textContent = p._whole ? ('Whole food · ' + (mac.srvKnown ? Math.round(mac.srv) + ' ' + (mac.unit || 'g') + ' serving' : 'typical serving')) : p._fromLabel ? 'Read from a label photo' : [brand, p.quantity].filter(Boolean).join(' · ') || ('Barcode ' + p.code);
     $('navTitle').textContent = p.product_name || '';
     const th = $('thumb'); th.innerHTML = '';
     if (p._emoji) th.textContent = p._emoji; else if (img) { const i = new Image(); i.src = img.src; i.alt = ''; th.appendChild(i); } else th.textContent = '🧾';
-    // score ring
+    // longevity + nutrition rings
     const col = sc.band.color;
     $('rg0').setAttribute('stop-color', col); $('rg1').setAttribute('stop-color', shade(col));
     const prog = $('ringProg'); prog.style.transition = 'none'; prog.style.strokeDashoffset = 590.6; prog.style.setProperty('--glow', col + '88');
     $('band').textContent = sc.band.name; $('band').style.color = col;
-    const tc = $('topChips'); tc.innerHTML = '';
-    sc.reasons.slice(0, 2).forEach(r => { const c = document.createElement('span'); c.className = 'rchip ' + (r.pts > 0 ? 'up' : 'down'); c.textContent = (r.pts > 0 ? '↑ ' : '↓ ') + r.chip; tc.appendChild(c); });
+    renderMacros(sc);
     // reasons
     const ul = $('reasons'); ul.innerHTML = '';
     const rs = sc.down.concat(sc.up);
@@ -205,11 +205,62 @@
     showDetails(p, result);
     setStatus(''); show('result');
     // animate
-    requestAnimationFrame(() => requestAnimationFrame(() => { prog.style.transition = ''; prog.style.strokeDashoffset = 590.6 * (1 - sc.score / 100); }));
-    countUp($('scoreNum'), sc.score); haptic(20);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      prog.style.transition = ''; prog.style.strokeDashoffset = 590.6 * (1 - sc.score / 100);
+      const mp = $('macroProg');
+      if (mp && sc.macros && sc.macros.ok) { mp.style.transition = ''; mp.style.strokeDashoffset = 590.6 * (1 - sc.macros.score / 100); }
+    }));
+    countUp($('scoreNum'), sc.score);
+    if (sc.macros && sc.macros.ok) countUp($('macroNum'), sc.macros.score);
+    haptic(20);
     saveRecent(p, sc, img);
     loadSimilar();
   }
+  let macBasis = 'srv';
+  function fmtMac(v) { if (v == null || !isFinite(v)) return '–'; return Math.abs(v) >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10); }
+  function chipEl(c, cls) { const s = document.createElement('span'); s.className = (cls || 'rchip mch') + ' ' + c.kind; s.textContent = c.label; return s; }
+  function renderMacros(sc) {
+    const m = sc && sc.macros, miss = $('macroMiss'), block = $('macroBlock'), chips = $('macroChips'), det = $('macroDetail'), list = $('macroReasons');
+    chips.innerHTML = ''; if (list) list.innerHTML = '';
+    const mp = $('macroProg'); mp.style.transition = 'none'; mp.style.strokeDashoffset = 590.6;
+    if (!m || !m.ok) {
+      $('macroNum').textContent = '–'; $('macroBand').textContent = 'Incomplete'; $('macroBand').style.color = '#9a9aa2';
+      $('mg0').setAttribute('stop-color', '#5c5c64'); $('mg1').setAttribute('stop-color', '#3a3a40');
+      miss.hidden = false; block.hidden = true; if (det) det.hidden = true; return;
+    }
+    miss.hidden = true; block.hidden = false; if (det) det.hidden = false;
+    const col = m.band.color;
+    $('mg0').setAttribute('stop-color', col); $('mg1').setAttribute('stop-color', shade(col));
+    mp.style.setProperty('--glow', col + '88');
+    $('macroBand').textContent = m.band.name; $('macroBand').style.color = col;
+    m.chips.forEach(c => chips.appendChild(chipEl(c)));
+    const split = m.split, bar = $('macSplit');
+    if (split) {
+      bar.hidden = false; bar.querySelector('.p').style.width = (split.protein * 100).toFixed(1) + '%'; bar.querySelector('.c').style.width = (split.carbs * 100).toFixed(1) + '%'; bar.querySelector('.f').style.width = (split.fat * 100).toFixed(1) + '%';
+      const pct = k => Math.round((split[k] || 0) * 100);
+      $('macLeg').textContent = 'P ' + pct('protein') + '% · C ' + pct('carbs') + '% · F ' + pct('fat') + '%';
+    } else { bar.hidden = true; $('macLeg').textContent = ''; }
+    $('mac100').textContent = 'Per 100 ' + (m.unit || 'g');
+    $('macSrv').classList.toggle('on', macBasis === 'srv'); $('mac100').classList.toggle('on', macBasis === '100');
+    $('macSrv').setAttribute('aria-selected', macBasis === 'srv' ? 'true' : 'false');
+    $('mac100').setAttribute('aria-selected', macBasis === '100' ? 'true' : 'false');
+    const use = macBasis === '100' ? m.per100 : m.perServing;
+    const row = $('macRow'); row.innerHTML = '';
+    [['kcal','kcal'],['protein','Prot'],['carbs','Carbs'],['fat','Fat'],['sugars','Sugar'],['fiber','Fiber']].forEach(([k, l]) => {
+      const d = document.createElement('div'); d.innerHTML = '<b></b><i></i>'; d.querySelector('b').textContent = fmtMac(use[k]); d.querySelector('i').textContent = l; row.appendChild(d);
+    });
+    const whole = current && current.p && current.p._whole; const note = macBasis === '100' ? ('Per 100 ' + (m.unit || 'g')) : (((m.srvKnown && !whole) ? 'Label serving' : 'Typical serving') + ' · ' + Math.round(m.srv) + ' ' + (m.unit || 'g'));
+    $('macNote').textContent = note;
+    if (list) m.reasons.forEach(r => {
+      const li = document.createElement('li');
+      li.innerHTML = `<span class="pts ${r.pts > 0 ? 'up' : 'down'}">${r.pts > 0 ? '+' : ''}${r.pts}</span><div><div class="rlabel"></div><div class="rdetail"></div></div>`;
+      li.querySelector('.rlabel').textContent = r.label; li.querySelector('.rdetail').textContent = r.detail || '';
+      list.appendChild(li);
+    });
+  }
+  $('macSrv').addEventListener('click', () => { macBasis = 'srv'; if (current && current.sc) renderMacros(current.sc); });
+  $('mac100').addEventListener('click', () => { macBasis = '100'; if (current && current.sc) renderMacros(current.sc); });
+
   // goal score (smaller, under the big longevity ring)
   function renderGoal(goal) {
     const card = $('goalCard'), det = $('goalDetail'); goal = goal || XRayProfile.get().goal; renderSwaps(goal);
@@ -245,7 +296,7 @@
   // ---------- similar products + healthier swaps ----------
   const FOOD_GROUPS = [['salmon', 'sardines', 'tuna', 'swordfish', 'eggs', 'chicken', 'beef', 'yogurt'], ['blueberries', 'strawberries', 'raspberries', 'apple', 'banana', 'avocado'], ['broccoli', 'spinach', 'kale', 'cauliflower', 'brussels', 'sweetpotato', 'mushrooms', 'tomato', 'garlic', 'kimchi'], ['lentils', 'chickpeas', 'blackbeans', 'quinoa', 'oats', 'rice'], ['almonds', 'walnuts', 'chia', 'evoo', 'darkchoc']];
   let swapsJson = null, simSeq = 0;
-  const loadSwapsJson = () => swapsJson || (swapsJson = fetch('lib/swaps.json?v=6.2').then(r => r.json()).catch(() => ({})));
+  const loadSwapsJson = () => swapsJson || (swapsJson = fetch('lib/swaps.json?v=7.0').then(r => r.json()).catch(() => ({})));
   function sbadge(s) { const [n, c] = bandOf(s); const b = document.createElement('span'); b.className = 'sbadge'; b.style.setProperty('--c', c); b.innerHTML = '<b></b><i></i>'; b.querySelector('b').textContent = s; b.querySelector('i').textContent = n; return b; }
   function thumbEl(it) {
     const th = document.createElement('span'); th.className = 'th';
@@ -260,7 +311,7 @@
     const gv = goal === 'muscle' ? 'muscle' : goal === 'weight' ? 'weight' : 'longevity';
     // similar row
     const row = $('simRow'); row.innerHTML = '';
-    d.similar.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.className = 'scard press'; b.innerHTML = '<span class="nm"></span><span class="br"></span>'; const th = thumbEl(it); th.appendChild(sbadge(it.score)); b.prepend(th); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = it.brand || ''; b.addEventListener('click', () => { haptic(); openItem(it); }); row.appendChild(b); });
+    d.similar.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.className = 'scard press'; b.innerHTML = '<span class="nm"></span><span class="br"></span><span class="mchips"></span>'; const th = thumbEl(it); th.appendChild(sbadge(it.score)); if (it.macro != null) { const n = document.createElement('span'); n.className = 'nbadge-sm'; const [, c] = macroBandPair(it.macro); n.style.setProperty('--c', c); n.innerHTML = '<b></b> N'; n.querySelector('b').textContent = it.macro; th.appendChild(n); } b.prepend(th); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = it.brand || ''; (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip'))); b.addEventListener('click', () => { haptic(); openItem(it); }); row.appendChild(b); });
     sm.hidden = !d.similar.length;
     // swaps
     const list = $('swapList'); list.innerHTML = ''; const swaps = XRaySimilar.partition(d.cur, d.pool, goal);
@@ -268,8 +319,10 @@
     $('swapSub').textContent = goal === 'longevity' ? 'Higher score, same category' : 'Scored for your goal';
     swaps.forEach(it => {
       const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'swap press';
-      b.innerHTML = '<span class="tx"><span class="nm"></span><span class="br"></span><span class="why"></span></span><span class="sc"><span class="dl"></span><span class="gs"></span></span>';
+      b.innerHTML = '<span class="tx"><span class="nm"></span><span class="br"></span><span class="why"></span><span class="mchips"></span></span><span class="sc"><span class="dl"></span><span class="gs"></span></span>';
       b.prepend(thumbEl(it)); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = [it.brand, it.qty].filter(Boolean).join(' · '); b.querySelector('.why').textContent = it.why;
+      (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip')));
+      if (it.macro != null) { const g = b.querySelector('.gs'); g.textContent = (g.textContent ? g.textContent + ' · ' : '') + 'N ' + it.macro; }
       const sc = b.querySelector('.sc'); sc.prepend(sbadge(it.score)); b.querySelector('.dl').textContent = '+' + it.delta + (gv === 'longevity' || goal === 'pregnancy' ? '' : ' ' + (gv === 'muscle' ? 'muscle' : 'weight'));
       if (gv !== 'longevity' && it[gv] != null) b.querySelector('.gs').textContent = (gv === 'muscle' ? '💪 ' : '⚖️ ') + it[gv];
       b.addEventListener('click', () => { haptic(); openItem(it); }); li.appendChild(b); list.appendChild(li);
@@ -608,6 +661,7 @@
   // ---------- home carousel (v5 photoreal library) + all-X-rays strip ----------
   const CAROUSEL = ['pringles', 'yogurt', 'doritos', 'salmon', 'bbq', 'blueberries', 'coke', 'eggs', 'nutella', 'oats', 'redbull', 'almonds', 'oreo', 'ranch'];
   function bandOf(s) { return s >= 80 ? ['Thrive', '#30d158'] : s >= 60 ? ['Good', '#a3d930'] : s >= 40 ? ['Okay', '#ffd60a'] : s >= 20 ? ['Limit', '#ff9f0a'] : ['Avoid', '#ff453a']; }
+  function macroBandPair(s) { return s >= 80 ? ['Excellent', '#30d158'] : s >= 60 ? ['Good', '#a3d930'] : s >= 40 ? ['Okay', '#ffd60a'] : s >= 20 ? ['Fair', '#ff9f0a'] : ['Poor', '#ff453a']; }
   function openLib(e) { if (e.codes && e.codes[0]) lookup(e.codes[0]); else if (e.foods && e.foods[0]) openFood(e.foods[0]); }
   (function homeCarousel() {
     const strip = $('cstrip'), dotsEl = $('cdots'); let lib = null, touched = false;
@@ -626,13 +680,19 @@
         const [bn, bc] = bandOf(e.score != null ? e.score : 0);
         if (!el) {
           el = document.createElement('article'); el.className = 'cslide'; el.dataset.k = k;
-          el.innerHTML = '<button type="button" class="cimg press"><img alt="" width="780" height="679" draggable="false"></button><div class="cfoot"><span class="cname"></span><span class="cbadge"><b></b><i></i></span></div>';
+          el.innerHTML = '<button type="button" class="cimg press"><img alt="" width="780" height="679" draggable="false"></button><div class="cfoot"><div class="cmeta"><span class="cname"></span><span class="cchips"></span></div><span class="cbadges"><span class="cbadge"><b></b><i>L</i></span><span class="cbadge nbadge"><b></b><i>N</i></span></span></div>';
           const im = el.querySelector('img'); im.dataset.src = `lib/hero-${k}.webp?v=6.1`; wireImg(im);
           el.querySelector('.cimg').setAttribute('aria-label', 'Open the ' + (e.name || k) + ' X-ray');
           el.querySelector('.cname').textContent = e.name || k;
           strip.appendChild(el);
         }
-        const bd = el.querySelector('.cbadge'); bd.style.setProperty('--c', bc); bd.querySelector('b').textContent = e.score != null ? e.score : ''; bd.querySelector('i').textContent = bn;
+        const badges = el.querySelectorAll('.cbadge');
+        badges[0].style.setProperty('--c', bc); badges[0].querySelector('b').textContent = e.score != null ? e.score : ''; badges[0].querySelector('i').textContent = 'L';
+        const nb = badges[1];
+        if (e.macro != null) { const [, mc] = macroBandPair(e.macro); nb.hidden = false; nb.style.setProperty('--c', mc); nb.querySelector('b').textContent = e.macro; nb.querySelector('i').textContent = 'N'; }
+        else nb.hidden = true;
+        const ch = el.querySelector('.cchips'); ch.innerHTML = '';
+        (e.mChips || []).slice(0, 3).forEach(c => { const x = document.createElement('span'); x.className = 'cchip ' + (c.kind || 'up'); x.textContent = c.label; ch.appendChild(x); });
         el.querySelector('.cimg').onclick = () => { if (strip._moved) return; openLib(e); };
       });
       dotsEl.innerHTML = ''; slides().forEach((s, i) => { const d = document.createElement('i'); d.addEventListener('click', () => { touched = true; goTo(i); }); dotsEl.appendChild(d); });
