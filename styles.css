@@ -426,3 +426,67 @@ input:not(#q), select, textarea { background: #1b1b1e !important; color: #fff !i
 .simload { color: rgba(255,255,255,.4); font-size: 13px; padding: 4px 2px; }
 .simnote { color: rgba(255,255,255,.55); font-size: 13px; padding: 2px; }
 .simsrc { margin: 8px 2px 0; font-size: 11px; color: rgba(255,255,255,.35); }
+
+/* ---------- v8 (growth audit) ---------- */
+/* home: plain-English secondary options */
+.modehint { margin: 16px 0 0; text-align: center; font-size: 13px; color: rgba(255,255,255,.5); }
+.modes { margin-top: 8px; }
+.mode { flex-direction: column; gap: 5px; height: 64px; padding: 6px 4px; font-size: 12px; letter-spacing: .05em; line-height: 1.15; text-align: center; }
+/* result top: one sentence, one big number, why */
+.verdict { margin: -2px 2px 12px; font-size: 19px; font-weight: 700; line-height: 1.3; color: #f4f4f6; }
+.scorecard .srow { display: flex; align-items: center; gap: 16px; }
+.ringcol.big { flex: none; width: 128px; }
+.ringcol.big .ringwrap { width: 128px; height: 128px; }
+.ringcol.big .ringnum span { font-size: 54px !important; }
+.ringcol.big .band { font-size: 24px; }
+.whybox { flex: 1; min-width: 0; }
+.whybox .kicker { margin-bottom: 6px; }
+.whylist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.whylist li { position: relative; padding-left: 18px; font-size: 14.5px; font-weight: 700; line-height: 1.25; color: #ececf0; }
+.whylist li::before { content: ''; position: absolute; left: 2px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.4); }
+.whylist li.down::before { background: var(--red); }
+.whylist li.up::before { background: var(--green); }
+.nrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); }
+.ringwrap.sm { width: 52px; height: 52px; }
+.ringwrap.sm .ring .track, .ringwrap.sm .ring .prog { stroke-width: 22; }
+.ringwrap.sm .ringnum span { font-size: 20px !important; }
+.nmeta { display: flex; flex-direction: column; gap: 0; min-width: 66px; }
+.nmeta .kicker { font-size: 10px !important; }
+.nband { font-family: var(--anton); font-size: 17px; text-transform: uppercase; letter-spacing: .02em; line-height: 1.1; }
+.nrow .mchips { flex: 1 1 150px; justify-content: flex-start; margin: 0; }
+/* best swap, right under the score */
+.bestswap { display: flex; flex-direction: column; gap: 8px; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); background: color-mix(in srgb, var(--green) 7%, var(--card)); color: inherit; }
+.bestswap .bk { font-size: 10.5px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--green); }
+.bestswap .bmain { display: flex; align-items: center; gap: 12px; }
+.bestswap .th { flex: none; width: 48px; height: 48px; border-radius: 9px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 22px; }
+.bestswap .th img { width: 100%; height: 100%; object-fit: contain; }
+.bestswap .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bestswap .nm { font-weight: 800; font-size: 14.5px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bestswap .why { font-size: 12px; color: rgba(255,255,255,.62); font-weight: 600; }
+.bestswap .sc { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.bestswap .dl { font-size: 12px; font-weight: 800; color: var(--green); }
+/* neutral tile instead of a shopping cart */
+.th.tile, .swap .th.tile, .scard .th.tile, .bestswap .th.tile { background: #26262a !important; color: rgba(255,255,255,.55); font-family: var(--anton); font-size: 22px; }
+/* nudges: friend, setup, install */
+.nudge { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.nudge .nt { font-size: 15px; line-height: 1.35; color: rgba(255,255,255,.8); }
+.nudge .nt b { color: #fff; }
+.nudge .btn { height: 42px; padding: 0 18px; font-size: 15px; align-self: flex-start; }
+.nudge .fine { margin: 0; font-size: 12px; }
+.nrow2 { display: flex; align-items: center; gap: 16px; }
+.qchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.qchip { padding: 8px 13px; border-radius: 999px; background: var(--fill); border: 2px solid transparent; font-size: 14px; font-weight: 700; color: #fff; }
+.qchip[aria-pressed="true"] { border-color: var(--tint); background: color-mix(in srgb, var(--tint) 16%, transparent); }
+.qchip.more { color: rgba(255,255,255,.7); }
+#friendCard { border: 1px solid color-mix(in srgb, var(--tint) 45%, transparent); }
+.copyrow { margin: -4px 0 12px; text-align: center; }
+/* allergy flags header */
+.personal .ahead { font-size: 10.5px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.55); margin-bottom: 8px; }
+/* onboarding intro: the real product picture */
+.obhero { display: block; width: 100%; max-width: 360px !important; height: auto; border-radius: 18px; margin-top: 4px !important; }
+.slide h1 { margin-top: 22px; }
+.slide .fine { margin: -12px auto 16px; }
+/* add to home screen */
+.a2steps { margin: 0 0 14px; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.35; }
+.a2steps .sh { display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--fill2); }
+.nrow2 .btn { flex: 0 0 auto; width: auto; min-width: 124px; }

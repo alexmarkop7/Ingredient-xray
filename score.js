@@ -17,7 +17,7 @@
   const EMULS = { e466: 'Carboxymethylcellulose', e433: 'Polysorbate 80', e407: 'Carrageenan', e407a: 'Carrageenan', e471: 'Mono- & diglycerides', e472e: 'DATEM', e481: 'Sodium stearoyl lactylate', e415: 'Xanthan gum', e412: 'Guar gum', e322: 'Lecithin', e476: 'PGPR' };
   const EMULS_TXT = /carboxymethyl|cellulose gum|polysorbate|carrageenan|mono-? ?and diglycerides|monoglycerides|datem|stearoyl lactylate|xanthan|guar gum|gellan|cellulose gum|lecithin|pgpr|polyglycerol/;
   const COLORS = /\b(red|yellow|blue|green) ?(no\.? ?)?(40|5|6|1|2|3)\b|allura|tartrazine|sunset yellow|brilliant blue|titanium dioxide|caramel colou?r|e1(0[0-9]|1[0-9]|2[0-9]|3[0-9]|4[0-9]|50[a-d]|71)\b|e150/;
-  const NITRITE = /nitrite|nitrate|e24[9]|e25[0-2]|cured|curing/;
+  const NITRITE = /(^|[^o])nitr[ia]te|e24[9]|e25[0-2]|cured|curing/; // [^o]: not thiamin mononitrate (vitamin B1 in enriched flour)
   const PRESERV = /benzoate|sorbate|\bbha\b|\bbht\b|tbhq|e21[0-3]|e32[0-1]|e319|e20[0-3]/;
   const ALCOHOL = /\b(alcohol|ethanol|wine|beer|vodka|rum|whiske?y|gin|liqueur|bourbon|tequila|sake|cider|brandy|cognac)\b/;
   const CAFFEINE = /caffeine|coffee|espresso|\btea\b|matcha|guarana|yerba|energy drink|cola\b|cocoa|chocolate/;

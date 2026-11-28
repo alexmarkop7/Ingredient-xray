@@ -46,7 +46,7 @@
     return p;
   }
   function hasFlags(p) { p = p || get(); return !!(p.allergies.length || p.sens.length || p.customAllergies.length || p.customSens.length); }
-  function wantsPregnancy(p) { p = p || get(); return p.goal === 'pregnancy' || p.goals.includes('pregnancy') || !p.done; }
+  function wantsPregnancy(p) { p = p || get(); return p.goal === 'pregnancy' || p.goals.includes('pregnancy'); }
 
   function check(product, est) {
     const p = get(), out = [];

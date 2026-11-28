@@ -1,0 +1,19 @@
+# Ingredient X-Ray
+
+Scan any food and see what's in it by weight, with a 0–100 Longevity Score and a Nutrition score. It's a static site on GitHub Pages. Rubric: [SCORING.md](SCORING.md).
+
+## Links
+
+- `?code=<barcode>`, `?food=<id>`, `?p=<library key>` and `#/p/<key>` open a product directly. People arriving from a link skip setup.
+- `p/<key>/` holds one static page per library product. Each has its own preview picture (`og/<key>.jpg`, 1200×630) and redirects into the app. Shares from the app use these pages.
+- `s=share` (from the Share button), `s=series` (from the daily posts) and `s=link` (default) mark arrivals from a link.
+
+## Analytics
+
+`analytics.js` counts six moments and nothing else: `first_open`, `setup_done`, `setup_skipped`, `first_result`, `share_tap` and `shared_link_open`. No cookies, no IDs, nothing about the food or the person. It only adds +1 to a public anonymous counter on the free [Abacus](https://abacus.jasoncameron.dev) counting API, which needs no account. Counting is off on localhost, with `?nostats` and when the browser sends Do Not Track or Global Privacy Control. See the totals at [stats.html](stats.html).
+
+To switch to GoatCounter or Plausible later, change `PROVIDER` at the top of `analytics.js` (both need a free or paid account first).
+
+## Install
+
+`manifest.webmanifest`, `icons/` and `sw.js` make the app installable from the browser. The service worker fetches from the network first and falls back to its cache when offline. After the second scan, the app suggests adding it to the home screen.

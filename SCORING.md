@@ -12,7 +12,7 @@ Every food starts at **72**, the value for a plain whole food. Each adjustment b
 | High-fructose corn syrup | −5 | Don't Die "avoid" list |
 | Artificial sweeteners | −15 | WHO 2023 advises against non-sugar sweeteners. Artificially sweetened beverages are linked to mortality in meta-analyses. Avoided in Blueprint |
 | Hydrogenated oil / trans fat | −20 | FDA removed PHOs from GRAS. WHO: trans fat <1% of energy |
-| Processed meat / nitrites | −20 | IARC Group 1 |
+| Processed meat / nitrites | −20 | IARC Group 1. Thiamin mononitrate (vitamin B1 in enriched flour) does not count (fixed in v8). |
 | Alcohol | −40 | Avoided in longevity protocols. ACOG: no safe amount in pregnancy |
 | Emulsifiers | up to −10 (CMC, P80 and carrageenan weighted highest) | Human feeding trials show microbiome and barrier effects |
 | Artificial or caramel colors | −4 · preservatives −3 · added flavors −2 | Markers of industrial formulation |
@@ -201,3 +201,8 @@ We hide weak “low” chips (low sodium, low sat fat) when a strong negative (h
 Per serving (default) or per 100 g / 100 ml: calories, protein, carbs, fat, sugar, fiber, plus a mini stacked bar of the protein / carb / fat calorie split (protein × 4, available carbs × 4 + fiber × 2, fat × 9). The Nutrition score, the chips and a compact badge also appear on home carousel cards, on similar/swap items, and on the share card.
 
 Longevity and Nutrition scores are estimates from public data. They are not medical advice and not an endorsement by or affiliation with any person or protocol.
+
+## v8 changes
+
+- **Bug fix:** "thiamin mononitrate" (vitamin B1 added to enriched flour) used to trip the nitrite / processed-meat penalty. It no longer does. Library scores that moved: Cheerios 45 → 65, Kraft Mac & Cheese 15 → 35, Cheez-It 8 → 15, Oreo 3 → 5, Ritz 2 → 5. Nutrition scores are unchanged.
+- **Plain verdict:** each result now opens with one plain sentence built from the estimated shares by weight (for library items, the same rounded shares the poster shows), e.g. "Mostly oil and starch. Only 34% is dried potatoes." Then come the three reasons that move the Longevity score most ("Why 26"). The rubric itself didn't change.

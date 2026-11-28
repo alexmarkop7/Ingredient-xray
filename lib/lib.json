@@ -505,7 +505,7 @@
     "top": 514,
     "v": 1,
     "name": "Kraft Mac & Cheese",
-    "score": 15,
+    "score": 35,
     "macro": 51,
     "mBand": {
       "name": "Okay",
@@ -574,7 +574,7 @@
     "top": 622,
     "v": 1,
     "name": "Cheerios",
-    "score": 45,
+    "score": 65,
     "macro": 67,
     "mBand": {
       "name": "Good",
@@ -1315,7 +1315,7 @@
     "top": 609,
     "v": 1,
     "name": "Oreo",
-    "score": 3,
+    "score": 5,
     "macro": 36,
     "mBand": {
       "name": "Fair",
@@ -1379,7 +1379,7 @@
     "top": 623,
     "v": 1,
     "name": "Cheez-It",
-    "score": 8,
+    "score": 15,
     "macro": 55,
     "mBand": {
       "name": "Okay",
@@ -1448,7 +1448,7 @@
     "top": 623,
     "v": 1,
     "name": "Ritz",
-    "score": 2,
+    "score": 5,
     "macro": 20,
     "mBand": {
       "name": "Fair",

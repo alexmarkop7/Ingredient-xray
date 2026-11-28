@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>X-Ray launch counts</title>
+<style>body{font:16px/1.4 -apple-system,system-ui,sans-serif;background:#0b0b0c;color:#f2f2f4;max-width:520px;margin:40px auto;padding:0 20px}td{padding:8px 12px;border-bottom:1px solid #222}td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}p{color:#9a9aa2;font-size:14px}</style></head>
+<body><h1>Launch counts</h1><table id="t"></table>
+<p>Anonymous +1 counters (no cookies, no personal data) on the free Abacus counting API. "Once" events count each phone a single time. Ratios: setup_done ÷ first_open is the setup rate; shared_link_open ÷ share_tap is how often a share gets opened.</p>
+<script>
+const NS='alexmarkop7-ingredient-xray',E=[['first_open','People who opened the app (once per phone)'],['first_result','Saw a first result (once per phone)'],['setup_done','Set up allergy flags'],['setup_skipped','Skipped setup'],['share_tap','Tapped Share'],['shared_link_open','Opened a shared link']];
+const t=document.getElementById('t');E.forEach(([k,l])=>{const r=t.insertRow();r.insertCell().textContent=l;const c=r.insertCell();c.textContent='…';fetch(`https://abacus.jasoncameron.dev/get/${NS}/${k}`,{cache:'no-store'}).then(x=>x.json()).then(j=>{c.textContent=j.value!=null?j.value:0}).catch(()=>{c.textContent='0'})});
+</script></body></html>

@@ -16,6 +16,7 @@
     t.hidden = false;
     if (err) toastTimer = setTimeout(() => { t.hidden = true; }, action ? 9000 : 6000);
   }
+  function toast(msg) { setStatus(msg); toastTimer = setTimeout(() => { $('status').hidden = true; }, 3500); }
   const fontsReady = Promise.all([document.fonts.load('104px Anton'), document.fonts.load('800 25px Inter'), document.fonts.load('500 20px Inter')]).catch(() => {});
 
   // ---------- views & sheets ----------
@@ -43,6 +44,13 @@
     let sum = 0; d.reverse().forEach((v, i) => { sum += v * (i % 2 === 0 ? 3 : 1); });
     return (10 - (sum % 10)) % 10 === check;
   }
+  // zxing (barcode fallback for browsers without BarcodeDetector) is fetched only when the camera or a photo is used
+  let zxP = null;
+  function loadZX() {
+    if (typeof ZXingBrowser !== 'undefined') return Promise.resolve();
+    if (!zxP) zxP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'zxing-browser.min.js'; sc.async = true; sc.onload = res; sc.onerror = () => { zxP = null; rej(new Error('Could not load the barcode reader')); }; document.head.appendChild(sc); });
+    return zxP;
+  }
   const FORMATS = () => { const B = ZXingBrowser.BarcodeFormat; return [B.EAN_13, B.UPC_A, B.EAN_8, B.UPC_E]; };
   function zxingReader() { return new ZXingBrowser.BrowserMultiFormatReader(new Map([[2, FORMATS()], [3, true]]), { delayBetweenScanAttempts: 120 }); }
   async function nativeDetector() {
@@ -67,6 +75,7 @@
         const loop = async () => { if (stopped) return; try { const r = await det.detect(video); if (r && r[0]) return onCode(r[0].rawValue, 'camera'); } catch (e) {} setTimeout(loop, 150); };
         loop();
       } else {
+        await loadZX();
         controls = await zxingReader().decodeFromConstraints(constraints, video, (res) => { if (res) onCode(res.getText(), 'camera'); });
       }
     } catch (e) {
@@ -94,12 +103,13 @@
     try {
       const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
       const det = await nativeDetector();
+      if (!det) await loadZX().catch(() => {});
       for (const maxSide of [1600, 1100, 800, 2200]) {
         const sc = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
         const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         if (det) { try { const r = await det.detect(c); if (r && r[0]) return onCode(r[0].rawValue, 'photo'); } catch (e) {} }
-        try { const r = zxingReader().decodeFromCanvas(c); if (r) return onCode(r.getText(), 'photo'); } catch (e) {}
+        if (typeof ZXingBrowser !== 'undefined') try { const r = zxingReader().decodeFromCanvas(c); if (r) return onCode(r.getText(), 'photo'); } catch (e) {}
       }
       setStatus("No barcode found in that photo. Try a closer, sharper shot.", true, { label: 'Type code', fn: () => openSheet('typeSheet') });
     } catch (e) { setStatus("Couldn't read that image.", true); }
@@ -108,7 +118,8 @@
 
   // ---------- lookup ----------
   const OFF_FIELDS = 'code,product_name,product_name_en,generic_name,brands,quantity,product_quantity,categories_tags,compared_to_category,packaging_tags,packaging,lang,lc,image_front_url,image_url,image_front_small_url,ingredients,ingredients_text,ingredients_text_en,nutriments,nutrition_data_per,ingredients_n,states_tags,nova_group,additives_tags,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags,serving_quantity,serving_size,nutrition_data_per';
-  let proxyOK = null; const cache = new Map();
+  // the api/product proxy only exists on the local dev server; on GitHub Pages go straight to Open Food Facts
+  let proxyOK = /^(localhost|127\.|0\.0\.0\.0|192\.168\.|10\.)/.test(location.hostname) ? null : false; const cache = new Map();
   async function fetchProduct(code) {
     if (cache.has(code)) return cache.get(code);
     let j = null;
@@ -186,6 +197,9 @@
     const prog = $('ringProg'); prog.style.transition = 'none'; prog.style.strokeDashoffset = 590.6; prog.style.setProperty('--glow', col + '88');
     $('band').textContent = sc.band.name; $('band').style.color = col;
     renderMacros(sc);
+    $('verdict').textContent = verdictLine(p, result, sc);
+    renderWhy(sc, result);
+    $('bestSwap').hidden = true;
     // reasons
     const ul = $('reasons'); ul.innerHTML = '';
     const rs = sc.down.concat(sc.up);
@@ -215,6 +229,56 @@
     haptic(20);
     saveRecent(p, sc, img);
     loadSimilar();
+    afterResult();
+  }
+  // ---------- v8: plain verdict + top-3 reasons ----------
+  const GTYPE = [['water', /\bwater\b/], ['sugar', /sugar|syrup|honey|dextrose|fructose|glucose|sucrose|molasses|nectar|concentrate/], ['oil', /\boil\b|\boils\b|\bfat\b|butter\b|shortening|lard|margarine/], ['starch', /flour|starch|maltodextrin|semolina|cornmeal|macaroni|pasta|breadcrumb/], ['whole grain', /whole grain|\boats?\b/], ['dairy', /\bmilk|cream|cheese|whey/]];
+  const gType = n => { n = n.toLowerCase(); if (/\+ more/.test(n)) return null; for (const [t, re] of GTYPE) if (re.test(n)) return t; return 'other'; };
+  // for library items, use the same rounded shares the poster shows, so the sentence and the picture agree
+  function groupsFor(r) { const lib = current && current.result === r && current.opt && current.opt.lib; return lib && lib.labels ? lib.labels.map(([pct, name]) => ({ name, est: parseFloat(pct) || 0 })) : (r.groups || []); }
+  function verdictLine(p, r, sc) {
+    const m = sc.macros || {}, ps = m.perServing || {}, srvWord = m.srvKnown ? 'per serving' : (p._whole ? 'per typical serving' : 'per 100 g');
+    const sugarSrv = m.srvKnown ? ps.sugars : (m.per100 || {}).sugars;
+    if (p._whole || r.whole) {
+      const a = 'A whole food. Nothing added.';
+      if (ps.protein >= 10) return `${a} ${Math.round(ps.protein)} g of protein ${srvWord}.`;
+      if (ps.fiber >= 3) return `${a} ${Math.round(ps.fiber)} g of fiber ${srvWord}.`;
+      return `${a} ${BAND_LINES[sc.band.name] || ''}`.trim();
+    }
+    const gs = groupsFor(r).filter(g => g && g.est > 0), tot = {};
+    gs.forEach(g => { const t = gType(g.name); if (t && t !== 'other') tot[t] = (tot[t] || 0) + g.est; });
+    const ts = Object.entries(tot).sort((a, b) => b[1] - a[1]);
+    let s1 = '', byType = false;
+    const g00 = gs.slice().sort((x, y) => y.est - x.est)[0];
+    if (g00 && gType(g00.name) === 'other' && g00.est >= 40 && (!ts[0] || g00.est > ts[0][1])) {
+      // the namesake ingredient really is the biggest part (Lay's: potatoes); say so, then the next biggest thing
+      const t = ts[0] && ts[0][1] >= 12 ? `${Math.round(ts[0][1])}% is ${ts[0][0]}.` : (BAND_LINES[sc.band.name] || '');
+      return `Mostly ${g00.name.toLowerCase()}. ${t}`.trim();
+    }
+    if (ts[0] && ts[0][1] >= 20) { byType = true; s1 = ts[1] && ts[1][1] >= 12 ? `Mostly ${ts[0][0]} and ${ts[1][0]}.` : `Mostly ${ts[0][0]}.`; }
+    else if (gs[0]) s1 = `Mostly ${gs[0].name.toLowerCase()}.`;
+    let s2 = '';
+    const g0 = gs[0];
+    if (byType && g0 && ['other', 'whole grain', 'dairy'].includes(gType(g0.name)) && g0.est < 45 && g0.est >= 15 && !/water/i.test(g0.name)) s2 = `Only ${Math.round(g0.est)}% is ${g0.name.toLowerCase()}.`;
+    else if (sugarSrv != null && sugarSrv >= 10) s2 = `${Math.round(sugarSrv)} g of sugar ${m.srvKnown ? 'per serving' : 'per 100 g'}.`;
+    else if (ps.protein >= 10 && m.srvKnown) s2 = `${Math.round(ps.protein)} g of protein per serving.`;
+    else s2 = BAND_LINES[sc.band.name] || '';
+    return [s1, s2].filter(Boolean).join(' ');
+  }
+  function plainReason(rs, r) {
+    let l = rs.label;
+    if (/NOVA/.test(l)) return /NOVA 4/.test(l) ? 'Heavily processed' : /NOVA 3/.test(l) ? 'Processed' : 'Lightly processed';
+    if (/^Emulsifier/.test(l)) return l.split(' · ')[0];
+    if (/^Refined seed oil/.test(l)) { const oil = groupsFor(r).filter(g => gType(g.name) === 'oil').reduce((a, g) => a + g.est, 0); return oil >= 3 ? `${Math.round(oil)}% vegetable oil` : 'Refined seed oil'; }
+    if (/^High sodium/.test(l)) return 'High in salt · ' + l.split(' · ')[1];
+    return l;
+  }
+  function renderWhy(sc, r) {
+    $('whyH').textContent = 'Why ' + sc.score;
+    const ul = $('whyList'); ul.innerHTML = '';
+    const rs = sc.down.concat(sc.up).filter(x => x.label).sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts)).slice(0, 3);
+    if (!rs.length) rs.push({ pts: 0, label: 'Nothing notable either way' });
+    rs.forEach(x => { const li = document.createElement('li'); li.className = x.pts > 0 ? 'up' : x.pts < 0 ? 'down' : ''; li.textContent = plainReason(x, r); ul.appendChild(li); });
   }
   let macBasis = 'srv';
   function fmtMac(v) { if (v == null || !isFinite(v)) return '–'; return Math.abs(v) >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10); }
@@ -296,12 +360,14 @@
   // ---------- similar products + healthier swaps ----------
   const FOOD_GROUPS = [['salmon', 'sardines', 'tuna', 'swordfish', 'eggs', 'chicken', 'beef', 'yogurt'], ['blueberries', 'strawberries', 'raspberries', 'apple', 'banana', 'avocado'], ['broccoli', 'spinach', 'kale', 'cauliflower', 'brussels', 'sweetpotato', 'mushrooms', 'tomato', 'garlic', 'kimchi'], ['lentils', 'chickpeas', 'blackbeans', 'quinoa', 'oats', 'rice'], ['almonds', 'walnuts', 'chia', 'evoo', 'darkchoc']];
   let swapsJson = null, simSeq = 0;
-  const loadSwapsJson = () => swapsJson || (swapsJson = fetch('lib/swaps.json?v=7.0').then(r => r.json()).catch(() => ({})));
+  const loadSwapsJson = () => swapsJson || (swapsJson = fetch('lib/swaps.json?v=8.0').then(r => r.json()).catch(() => ({})));
   function sbadge(s) { const [n, c] = bandOf(s); const b = document.createElement('span'); b.className = 'sbadge'; b.style.setProperty('--c', c); b.innerHTML = '<b></b><i></i>'; b.querySelector('b').textContent = s; b.querySelector('i').textContent = n; return b; }
   function thumbEl(it) {
     const th = document.createElement('span'); th.className = 'th';
     if (it.food) { th.textContent = it.emoji || '🥗'; th.style.background = '#1d1d20'; return th; }
-    if (it.img) { const i = new Image(); i.loading = 'lazy'; i.alt = ''; i.referrerPolicy = 'no-referrer'; i.onerror = () => { i.remove(); th.textContent = '🛒'; th.style.background = '#1d1d20'; }; i.src = it.img; th.appendChild(i); } else { th.textContent = '🛒'; th.style.background = '#1d1d20'; }
+    // no photo: a plain tile with the brand's first letter instead of a shopping cart
+    const tile = () => { th.classList.add('tile'); th.textContent = ((it.brand || it.name || '?').trim()[0] || '?').toUpperCase(); };
+    if (it.img) { const i = new Image(); i.loading = 'lazy'; i.alt = ''; i.referrerPolicy = 'no-referrer'; i.onerror = () => { i.remove(); tile(); }; i.src = it.img; th.appendChild(i); } else tile();
     return th;
   }
   const openItem = it => { if (it.food) openFood(it.food); else lookup(it.code); };
@@ -311,7 +377,7 @@
     const gv = goal === 'muscle' ? 'muscle' : goal === 'weight' ? 'weight' : 'longevity';
     // similar row
     const row = $('simRow'); row.innerHTML = '';
-    d.similar.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.className = 'scard press'; b.innerHTML = '<span class="nm"></span><span class="br"></span><span class="mchips"></span>'; const th = thumbEl(it); th.appendChild(sbadge(it.score)); if (it.macro != null) { const n = document.createElement('span'); n.className = 'nbadge-sm'; const [, c] = macroBandPair(it.macro); n.style.setProperty('--c', c); n.innerHTML = '<b></b> N'; n.querySelector('b').textContent = it.macro; th.appendChild(n); } b.prepend(th); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = it.brand || ''; (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip'))); b.addEventListener('click', () => { haptic(); openItem(it); }); row.appendChild(b); });
+    d.similar.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.className = 'scard press'; b.innerHTML = '<span class="nm"></span><span class="br"></span><span class="mchips"></span>'; const th = thumbEl(it); th.appendChild(sbadge(it.score)); if (it.macro != null) { const n = document.createElement('span'); n.className = 'nbadge-sm'; const [, c] = macroBandPair(it.macro); n.style.setProperty('--c', c); n.innerHTML = '<b></b> Nutrition'; n.querySelector('b').textContent = it.macro; th.appendChild(n); } b.prepend(th); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = it.brand || ''; (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip'))); b.addEventListener('click', () => { haptic(); openItem(it); }); row.appendChild(b); });
     sm.hidden = !d.similar.length;
     // swaps
     const list = $('swapList'); list.innerHTML = ''; const swaps = XRaySimilar.partition(d.cur, d.pool, goal);
@@ -320,17 +386,28 @@
     swaps.forEach(it => {
       const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'swap press';
       b.innerHTML = '<span class="tx"><span class="nm"></span><span class="br"></span><span class="why"></span><span class="mchips"></span></span><span class="sc"><span class="dl"></span><span class="gs"></span></span>';
-      b.prepend(thumbEl(it)); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = [it.brand, it.qty].filter(Boolean).join(' · '); b.querySelector('.why').textContent = it.why;
+      b.prepend(thumbEl(it)); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = [it.brand, it.qty].filter(Boolean).join(' · '); b.querySelector('.why').textContent = [...new Set(String(it.why || '').split(' · '))].join(' · ');
       (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip')));
-      if (it.macro != null) { const g = b.querySelector('.gs'); g.textContent = (g.textContent ? g.textContent + ' · ' : '') + 'N ' + it.macro; }
+      if (it.macro != null) { const g = b.querySelector('.gs'); g.textContent = (g.textContent ? g.textContent + ' · ' : '') + 'Nutrition ' + it.macro; }
       const sc = b.querySelector('.sc'); sc.prepend(sbadge(it.score)); b.querySelector('.dl').textContent = '+' + it.delta + (gv === 'longevity' || goal === 'pregnancy' ? '' : ' ' + (gv === 'muscle' ? 'muscle' : 'weight'));
       if (gv !== 'longevity' && it[gv] != null) b.querySelector('.gs').textContent = (gv === 'muscle' ? '💪 ' : '⚖️ ') + it[gv];
       b.addEventListener('click', () => { haptic(); openItem(it); }); li.appendChild(b); list.appendChild(li);
     });
+    renderBestSwap(swaps[0], gv, goal);
     let note = sw.querySelector('.simnote'); if (note) note.remove();
     if (!swaps.length && current.sc && current.sc.score >= 70 && d.ready) { const p = document.createElement('p'); p.className = 'simnote'; p.textContent = 'Already near the top of its category. Nothing meaningfully better to suggest.'; sw.appendChild(p); sw.hidden = false; $('swapSub').textContent = ''; }
     else sw.hidden = !swaps.length;
     let src = sw.querySelector('.simsrc'); if (!src && (swaps.length || d.similar.length)) { src = document.createElement('p'); src.className = 'simsrc'; src.textContent = d.src; sw.appendChild(src); } else if (src) src.textContent = d.src;
+  }
+  function renderBestSwap(it, gv, goal) {
+    const b = $('bestSwap'); b.innerHTML = '';
+    if (!it) { b.hidden = true; return; }
+    b.innerHTML = '<span class="bk">Better pick</span><span class="bmain"><span class="tx"><span class="nm"></span><span class="why"></span></span><span class="sc"><span class="dl"></span></span></span>';
+    b.querySelector('.bmain').prepend(thumbEl(it)); b.querySelector('.nm').textContent = it.name + (it.brand && !/whole food/i.test(it.brand) ? ' · ' + it.brand : '');
+    b.querySelector('.why').textContent = [...new Set(String(it.why || '').split(' · '))].join(' · ');
+    b.querySelector('.sc').prepend(sbadge(it.score)); b.querySelector('.dl').textContent = '+' + it.delta + (gv === 'longevity' || goal === 'pregnancy' ? '' : ' ' + (gv === 'muscle' ? 'muscle' : 'weight'));
+    b.onclick = () => { haptic(); openItem(it); };
+    b.hidden = false;
   }
   async function loadSimilar() {
     const my = ++simSeq, cur = current; $('swapCard').hidden = true; $('simCard').hidden = true; if (!cur) return;
@@ -396,7 +473,7 @@
     if (!XRayProfile.hasFlags(prof) && !alerts.length) { card.hidden = true; return; }
     card.hidden = false;
     const box = $('pAlerts'); box.innerHTML = '';
-    if (!alerts.length) alerts = [{ level: 'green', text: 'Nothing you flagged', emoji: '✓' }];
+    if (!alerts.length) alerts = [{ level: 'green', text: 'None of your flags in the listed ingredients', emoji: '✓' }];
     const red = alerts.some(a => a.level === 'red'), amber = alerts.some(a => a.level === 'amber');
     card.classList.add(red ? 'red' : amber ? 'amber' : 'ok');
     alerts.forEach(a => { const c = document.createElement('span'); c.className = 'alert ' + a.level; c.textContent = (a.emoji ? a.emoji + ' ' : '') + a.text; box.appendChild(c); });
@@ -440,16 +517,16 @@
   }
   function commitProfile() { if (!draft) draft = XRayProfile.get(); draft.done = true; XRayProfile.save(draft); updateAvatar(); if (current) { renderPersonal(current.p, current.result); renderGoal(); $('pregCard').hidden = !XRayProfile.wantsPregnancy() || XRayProfile.get().goal === 'pregnancy'; } }
   function updateAvatar() { const p = XRayProfile.get(); $('avDot').hidden = !(XRayProfile.hasFlags(p) || p.goals.length); }
-  function startOnboarding() {
+  function startOnboarding(at) {
     draft = XRayProfile.get(); const ob = $('onboard'); ob.hidden = false; chipsInto(ob);
     const sl = $('slides'), dots = [...$('dots').children], next = $('obNext');
     const idx = () => Math.round(sl.scrollLeft / sl.clientWidth);
     const sync = () => { const i = idx(); dots.forEach((d, j) => d.classList.toggle('on', j === i)); next.textContent = i === 0 ? 'Get started' : i === 3 ? 'Done' : 'Next'; };
-    sl.onscroll = () => requestAnimationFrame(sync); sl.scrollLeft = 0; sync();
-    next.onclick = () => { haptic(); const i = idx(); if (i >= 3) finishOnboarding(); else sl.scrollTo({ left: (i + 1) * sl.clientWidth, behavior: 'smooth' }); };
+    sl.onscroll = () => requestAnimationFrame(sync); sl.scrollLeft = (at || 0) * sl.clientWidth; sync();
+    next.onclick = () => { haptic(); const i = idx(); if (i >= 3) finishOnboarding('setup_done'); else sl.scrollTo({ left: (i + 1) * sl.clientWidth, behavior: 'smooth' }); };
   }
-  function finishOnboarding() { commitProfile(); $('onboard').hidden = true; }
-  $('obSkip').addEventListener('click', () => { haptic(); finishOnboarding(); });
+  function finishOnboarding(ev) { commitProfile(); $('onboard').hidden = true; if (ev) XRayStats.track(ev); $('setupCard').hidden = true; }
+  $('obSkip').addEventListener('click', () => { haptic(); finishOnboarding('setup_skipped'); });
   function openProfile() { draft = XRayProfile.get(); chipsInto($('profileSheet')); openSheet('profileSheet'); }
   $('profileOpen').addEventListener('click', openProfile);
   $('editPrefs').addEventListener('click', openProfile);
@@ -570,20 +647,45 @@
     const goal = XRayProfile.get().goal, sc = current.sc; let goalPill = null;
     if (goal === 'pregnancy') goalPill = { text: 'PREGNANCY LENS · ' + sc.pregLens.label.toUpperCase(), color: sc.pregLens.level === 'red' ? '#ff453a' : sc.pregLens.level === 'amber' ? '#ffb340' : '#30d158' };
     else if ((goal === 'muscle' || goal === 'weight') && sc.goals && sc.goals[goal]) goalPill = { text: (goal === 'muscle' ? 'BUILD MUSCLE ' : 'LOSE WEIGHT ') + sc.goals[goal].score + ' · ' + sc.goals[goal].band.name.toUpperCase(), color: sc.goals[goal].band.color };
-    XRayRender.drawStory(c, Object.assign({}, current.opt, { goalPill,  title: current.p.product_name, url: location.host ? location.host + location.pathname.replace(/index\.html$/, '') : '' }));
+    XRayRender.drawStory(c, Object.assign({}, current.opt, { goalPill, title: (current.opt.lib && current.opt.lib.name) || current.p.product_name, fact: verdictLine(current.p, current.result, current.sc), url: SITE.replace(/^https?:\/\//, '').replace(/\/$/, '') }));
     return c;
   }
   async function download(blob, name) { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); }
-  async function share() {
-    if (!current) return; haptic();
-    const blob = await blobOf(storyCanvas()); if (!blob) return setStatus('Could not create the image.', true);
-    const file = new File([blob], fileName('story'), { type: 'image/png' });
-    const text = `${current.p.product_name || 'This'} scored ${current.sc.score}/100 on the Longevity Score. What's really inside 👇`;
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Ingredient X-Ray', text }); return; } catch (e) { if (e.name === 'AbortError') return; }
-    }
-    download(blob, file.name);
+  // ---------- v8 share: fact + link, native share sheet, copy-link fallback ----------
+  const SITE = 'https://alexmarkop7.github.io/Ingredient-xray/';
+  function appBase() { return /github\.io$/.test(location.hostname) || !/^https?:/.test(location.protocol) ? SITE : location.origin + location.pathname.replace(/[^/]*$/, ''); }
+  function shareUrl(src) {
+    const c = current; if (!c) return appBase(); const lib = c.opt && c.opt.lib, b = appBase(), m = 's=' + (src || 'share');
+    if (lib) return b + 'p/' + lib.key + '/?' + m;           // static page with its own preview picture
+    if (c.p._food) return b + '?food=' + c.p._food.id + '&' + m;
+    if (c.p._fromLabel || !c.p.code) return b;               // label photos can't be linked; share the app
+    return b + '?code=' + c.p.code + '&' + m;
   }
+  function shareText() {
+    const c = current, name = ((c.opt && c.opt.lib && c.opt.lib.name) || c.p.product_name || 'This').trim();
+    const v = verdictLine(c.p, c.result, c.sc).replace(/^./, ch => ch.toLowerCase());
+    return `${name}: ${v} Longevity score ${c.sc.score}/100. See what's in your food 👇`;
+  }
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+    try { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+  }
+  async function share() {
+    if (!current) return; haptic(); XRayStats.track('share_tap');
+    const url = shareUrl(), text = shareText(), title = 'Ingredient X-Ray';
+    const blob = await blobOf(storyCanvas());
+    const file = blob ? new File([blob], fileName('story'), { type: 'image/png' }) : null;
+    // many apps drop `url` when files are attached, so the link also rides in the text
+    const withFile = file && { files: [file], title, text: text + '\n' + url };
+    try {
+      if (withFile && navigator.canShare && navigator.canShare(withFile)) { await navigator.share(withFile); return; }
+      if (navigator.share) { await navigator.share({ title, text, url }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const ok = await copyText(text + '\n' + url);
+    if (blob) download(blob, file.name);
+    toast(ok ? 'Link copied. Image saved too, paste both anywhere.' : 'Image saved. Link: ' + url);
+  }
+  async function copyLink() { if (!current) return; haptic(); XRayStats.track('share_tap'); const ok = await copyText(shareText() + '\n' + shareUrl()); toast(ok ? 'Link copied' : shareUrl()); }
   async function save() { if (!current) return; haptic(); const b = await blobOf($('poster')); if (b) download(b, fileName('poster')); }
 
 
@@ -680,16 +782,16 @@
         const [bn, bc] = bandOf(e.score != null ? e.score : 0);
         if (!el) {
           el = document.createElement('article'); el.className = 'cslide'; el.dataset.k = k;
-          el.innerHTML = '<button type="button" class="cimg press"><img alt="" width="780" height="679" draggable="false"></button><div class="cfoot"><div class="cmeta"><span class="cname"></span><span class="cchips"></span></div><span class="cbadges"><span class="cbadge"><b></b><i>L</i></span><span class="cbadge nbadge"><b></b><i>N</i></span></span></div>';
+          el.innerHTML = '<button type="button" class="cimg press"><img alt="" width="780" height="679" draggable="false"></button><div class="cfoot"><div class="cmeta"><span class="cname"></span><span class="cchips"></span></div><span class="cbadges"><span class="cbadge"><b></b><i>Longevity</i></span><span class="cbadge nbadge"><b></b><i>Nutrition</i></span></span></div>';
           const im = el.querySelector('img'); im.dataset.src = `lib/hero-${k}.webp?v=6.1`; wireImg(im);
           el.querySelector('.cimg').setAttribute('aria-label', 'Open the ' + (e.name || k) + ' X-ray');
           el.querySelector('.cname').textContent = e.name || k;
           strip.appendChild(el);
         }
         const badges = el.querySelectorAll('.cbadge');
-        badges[0].style.setProperty('--c', bc); badges[0].querySelector('b').textContent = e.score != null ? e.score : ''; badges[0].querySelector('i').textContent = 'L';
+        badges[0].style.setProperty('--c', bc); badges[0].querySelector('b').textContent = e.score != null ? e.score : ''; badges[0].querySelector('i').textContent = 'Longevity';
         const nb = badges[1];
-        if (e.macro != null) { const [, mc] = macroBandPair(e.macro); nb.hidden = false; nb.style.setProperty('--c', mc); nb.querySelector('b').textContent = e.macro; nb.querySelector('i').textContent = 'N'; }
+        if (e.macro != null) { const [, mc] = macroBandPair(e.macro); nb.hidden = false; nb.style.setProperty('--c', mc); nb.querySelector('b').textContent = e.macro; nb.querySelector('i').textContent = 'Nutrition'; }
         else nb.hidden = true;
         const ch = el.querySelector('.cchips'); ch.innerHTML = '';
         (e.mChips || []).slice(0, 3).forEach(c => { const x = document.createElement('span'); x.className = 'cchip ' + (c.kind || 'up'); x.textContent = c.label; ch.appendChild(x); });
@@ -732,7 +834,7 @@
   $('backBtn').addEventListener('click', () => { haptic(); show('home'); try { history.replaceState(null, '', location.pathname); } catch (e) {} });
   $('manualForm').addEventListener('submit', e => { e.preventDefault(); lookup($('codeInput').value); });
   ['fileInput', 'fileInput2'].forEach(id => $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) decodeFile(f); e.target.value = ''; }));
-  $('shareBtn').addEventListener('click', share); $('shareTop').addEventListener('click', share);
+  $('shareBtn').addEventListener('click', share); $('shareTop').addEventListener('click', share); $('copyLink').addEventListener('click', copyLink);
   $('saveBtn').addEventListener('click', save);
   $('labelFiles').addEventListener('change', e => {
     labelFiles = Array.from(e.target.files || []).slice(0, 3);
@@ -748,11 +850,65 @@
   window.addEventListener('scroll', () => $('navTitle').classList.toggle('show', window.scrollY > 70), { passive: true });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); stopScan(); } });
 
+  // ---------- v8: after-result cards (friend / setup / install), scan counter ----------
+  const NKEY = 'xray.nres', SKIPKEY = 'xray.setup.skip', IKEY = 'xray.install.skip';
+  let entry = null;  // set when the app was opened from a shared link
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+  window.addEventListener('appinstalled', () => { lsSet(IKEY, '1'); $('installCard').hidden = true; });
+  function afterResult() {
+    XRayStats.track('first_result');
+    const n = (+lsGet(NKEY) || 0) + 1; lsSet(NKEY, n);
+    const prof = XRayProfile.get();
+    const fromFriend = entry === 'share'; entry = null;   // only on the product the friend sent
+    $('friendCard').hidden = !fromFriend;
+    const wantSetup = !prof.done && !lsGet(SKIPKEY);
+    $('setupCard').hidden = !wantSetup; if (wantSetup) renderSetupChips();
+    $('installCard').hidden = wantSetup || fromFriend || n < 2 || standalone() || !!lsGet(IKEY);
+  }
+  let quick = [];
+  function renderSetupChips() {
+    const box = $('setupChips'); box.innerHTML = ''; quick = XRayProfile.get().allergies.slice();
+    ['peanuts', 'milk', 'gluten'].forEach(id => {
+      const o = XRayProfile.ALLERGENS.find(a => a.id === id); if (!o) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'qchip press'; b.textContent = o.emoji + ' ' + o.label.replace(' / dairy', '').replace('Wheat / ', '').replace(/^gluten$/, 'Gluten'); b.setAttribute('aria-pressed', quick.includes(id));
+      b.onclick = () => { haptic(); const on = !quick.includes(id); quick = on ? quick.concat(id) : quick.filter(x => x !== id); b.setAttribute('aria-pressed', on); };
+      box.appendChild(b);
+    });
+    const more = document.createElement('button'); more.type = 'button'; more.className = 'qchip more press'; more.textContent = 'More…';
+    more.onclick = () => { haptic(); const p = XRayProfile.get(); p.allergies = quick; XRayProfile.save(p); startOnboarding(1); };
+    box.appendChild(more);
+  }
+  $('setupSave').addEventListener('click', () => { haptic(20); draft = XRayProfile.get(); draft.allergies = quick; commitProfile(); XRayStats.track('setup_done'); $('setupCard').hidden = true; toast(quick.length ? 'Saved. We will flag these on every scan.' : 'Saved.'); });
+  $('setupSkip').addEventListener('click', () => { haptic(); lsSet(SKIPKEY, '1'); XRayStats.track('setup_skipped'); $('setupCard').hidden = true; });
+  $('friendScan').addEventListener('click', () => { show('home'); try { history.replaceState(null, '', location.pathname); } catch (e) {} startScan(); });
+  $('installSkip').addEventListener('click', () => { lsSet(IKEY, '1'); $('installCard').hidden = true; });
+  $('installBtn').addEventListener('click', async () => {
+    haptic();
+    if (installEvt) { installEvt.prompt(); try { const r = await installEvt.userChoice; if (r && r.outcome === 'accepted') { lsSet(IKEY, '1'); $('installCard').hidden = true; } } catch (e) {} installEvt = null; return; }
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const steps = ios ? ['Tap the <b>Share</b> button <span class="sh">⬆︎</span> at the bottom of Safari.', 'Scroll and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>. X-Ray now opens from your home screen.']
+      : ['Open the browser menu <b>⋮</b>.', 'Tap <b>Add to Home screen</b> or <b>Install app</b>.', 'Confirm. X-Ray now opens from your home screen.'];
+    $('a2Steps').innerHTML = steps.map(x => '<li>' + x + '</li>').join('');
+    openSheet('a2hsSheet');
+  });
+
   renderRecent(); updateAvatar();
   const qs = new URLSearchParams(location.search);
-  if (!XRayProfile.get().done && !qs.get('noonboard')) startOnboarding();
+  XRayStats.track('first_open');
+  // deep links: ?code=, ?food=, ?p=<library key|barcode|food>, #/p/<...>. A shared link never shows setup first.
+  let want = null;
+  const hp = (location.hash.match(/^#\/?p\/([\w-]+)/) || [])[1], pk = qs.get('p') || hp;
+  const libKey = k => XRayRender.loadLib().then(j => j && j[k]);
+  if (qs.get('s')) { entry = 'share'; XRayStats.track('shared_link_open'); }
+  if (qs.get('food')) want = () => openFood(qs.get('food'));
+  else if (qs.get('code')) want = () => { $('codeInput').value = qs.get('code'); lookup(qs.get('code')); };
+  else if (pk) want = async () => { const e = /^\d+$/.test(pk) ? null : await libKey(pk); if (e) openLib(e); else if (/^\d{6,14}$/.test(pk)) lookup(pk); else openFood(pk); };
+  if (qs.get('onboard')) startOnboarding();   // the old intro, on request only
   if (qs.get('mode') === 'label') openSheet('labelSheet');
-  if (qs.get('food')) openFood(qs.get('food'));
-  else if (qs.get('code')) { $('codeInput').value = qs.get('code'); lookup(qs.get('code')); }
-  window.__xray = { endSearch, startOnboarding, openProfile, lookup, openFood, openSheet, closeSheet, present, share, storyCanvas, setMode: m => m === 'label' ? openSheet('labelSheet') : closeSheet(), get current() { return current; } };
+  if (want) want();
+  if ('serviceWorker' in navigator && /^https:/.test(location.protocol) && !qs.has('nosw')) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  window.__xray = { endSearch, startOnboarding, shareUrl, shareText, verdictLine, afterResult, openProfile, lookup, openFood, openSheet, closeSheet, present, share, storyCanvas, setMode: m => m === 'label' ? openSheet('labelSheet') : closeSheet(), get current() { return current; } };
 })();

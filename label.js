@@ -3,17 +3,24 @@
   'use strict';
   let workerP = null;
   function baseUrl() { return new URL('.', (typeof location !== 'undefined' ? location.href : 'http://localhost/')).href; }
+  // Tesseract (about 70 KB of JS plus a 10 MB language file) is fetched only when the label option is used.
+  let tessP = null;
+  function loadTesseract() {
+    if (typeof Tesseract !== 'undefined') return Promise.resolve();
+    if (!tessP) tessP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'tesseract.min.js'; s.async = true; s.onload = res; s.onerror = () => { tessP = null; rej(new Error('Could not load the label reader')); }; document.head.appendChild(s); });
+    return tessP;
+  }
   function getWorker(onProgress) {
     if (!workerP) {
       const base = baseUrl();
-      workerP = Tesseract.createWorker('eng', 1, {
+      workerP = loadTesseract().then(() => Tesseract.createWorker('eng', 1, {
         workerPath: base + 'worker.min.js',
         corePath: base,                 // picks tesseract-core-simd-lstm.wasm.js or tesseract-core-lstm.wasm.js
         langPath: base.replace(/\/$/, ''), // fetches eng.traineddata.gz from the same folder
         gzip: true,
         cacheMethod: 'none',
         logger: m => { if (root.__ocrProgress) root.__ocrProgress(m); },
-      }).catch(e => { workerP = null; throw e; });
+      })).catch(e => { workerP = null; throw e; });
     }
     return workerP;
   }
