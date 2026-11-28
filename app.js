@@ -434,7 +434,7 @@
     return b.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   }
   async function offSearch(q) {
-    const u = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=30&langs=en&fields=code,product_name,product_name_en,brands,image_front_small_url,unique_scans_n`;
+    const u = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=50&langs=en&fields=code,product_name,product_name_en,brands,image_front_small_url,unique_scans_n,ingredients_n,completeness`;
     // the search host sometimes 302s to an HTML page; retry a few times until JSON comes back
     let j = null, err = null;
     for (let a = 0; a < 4 && !j; a++) {
@@ -446,8 +446,11 @@
       } catch (e) { err = e; j = null; }
     }
     if (!j) throw err || new Error('search failed');
-    const hits = (j.hits || []).filter(h => h.code && (h.product_name || h.product_name_en))
-      .map((h, i) => ({ h, k: i * 0.45 - Math.log2(1 + (h.unique_scans_n || 0)) * 1.1 - (h.image_front_small_url ? 2.5 : 0) }))
+    let all = (j.hits || []).filter(h => h.code && (h.product_name || h.product_name_en));
+    const withIng = all.filter(h => h.ingredients_n > 0);
+    if (withIng.length >= 4) all = withIng;   // only show products we can actually x-ray
+    const hits = all
+      .map((h, i) => ({ h, k: i * 0.3 - Math.log2(1 + (h.unique_scans_n || 0)) * 1.1 - (h.image_front_small_url ? 2.5 : 0) - (h.ingredients_n > 0 ? 4 : 0) - (h.completeness || 0) * 3 }))
       .sort((a, b) => a.k - b.k).map(x => x.h);
     const seen = new Set();
     return hits.filter(h => { const key = String(h.product_name || h.product_name_en).toLowerCase().replace(/\W+/g, '') + '|' + brandOf(h).toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 8);
