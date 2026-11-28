@@ -360,6 +360,8 @@
     const pk = ((product.packaging_tags || []).join(' ') + ' ' + (product.packaging || '')).toLowerCase();
     const q = (product.quantity || '').toLowerCase();
     const qn = parseFloat(product.product_quantity) || parseFloat(q) || 0;
+    const tg = (product.categories_tags || []).join(' ');
+    if (/crisps|chips/.test(tg) && (/tube|canister|cylind|can\b|canette|dose/.test(pk) || /pringles|stax|lays-stax/i.test((product.brands || '') + ' ' + (product.product_name || '')))) return 'tube';
     if (/can\b|canette|lata|dose/.test(pk)) return 'can';
     const T = product.categories_tags || [];
     if (T.some(t => /^en:(beverages|drinks|sodas|soft-drinks|carbonated-drinks|colas|waters|juices|fruit-juices|energy-drinks)$/.test(t))) {

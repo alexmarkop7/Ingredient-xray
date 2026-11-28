@@ -3,11 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
-<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="X-Ray">
 <title>Ingredient X-Ray · Longevity Score</title>
 <meta name="description" content="Scan any food. See what's really inside, and get a 0–100 Longevity Score.">
@@ -15,48 +14,39 @@
 <meta property="og:description" content="Scan any food. See what's really inside, and get a 0–100 Longevity Score.">
 <link rel="icon" href="favicon.svg?v=3" type="image/svg+xml">
 <link rel="apple-touch-icon" href="favicon.svg?v=3">
-<link rel="stylesheet" href="styles.css?v=3.0.0">
+<link rel="stylesheet" href="styles.css?v=4.0.0">
 </head>
 <body>
 <!-- HOME -->
 <main id="home" class="view active">
   <div class="toprow">
-    <div class="appmark"><img src="favicon.svg?v=3" alt=""><span>X-Ray</span></div>
-    <button class="avatar press" id="profileOpen" aria-label="Your preferences">🙂<span class="avdot" id="avDot" hidden></span></button>
+    <form class="search" id="searchForm" role="search" autocomplete="off">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></g></svg>
+      <input id="q" type="search" placeholder="Search a food or brand" enterkeyhint="search" aria-label="Search a food or brand" spellcheck="false">
+      <button type="button" class="qclear" id="qClear" aria-label="Clear search" hidden>✕</button>
+    </form>
+    <button class="avatar press" id="profileOpen" aria-label="Your preferences"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.5c.9-4.2 4.2-6.5 8.2-6.5s7.3 2.3 8.2 6.5z"/></g></svg><span class="avdot" id="avDot" hidden></span></button>
   </div>
-  <h1 class="hello">What's inside?</h1>
-
-  <section class="scanwrap">
-    <button id="scanBtn" class="bigscan press" aria-label="Scan a barcode">
-      <span class="pulse"></span>
-      <svg viewBox="0 0 48 48" width="58" height="58" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M6 15V9a3 3 0 0 1 3-3h6M33 6h6a3 3 0 0 1 3 3v6M42 33v6a3 3 0 0 1-3 3h-6M15 42H9a3 3 0 0 1-3-3v-6"/><path d="M14 16v16M19.5 16v16M25 16v16M30 16v16M34.5 16v16" stroke-width="2.8"/></g></svg>
-      <span class="bigscan-label">Scan</span>
+  <div class="results" id="results" hidden></div>
+  <div id="homeMain">
+    <h1 class="xhead">WHAT'S IT<br><em>REALLY</em> MADE OF?</h1>
+    <p class="xsub">SCAN IT. SEE THE SHARE BY WEIGHT.</p>
+    <button class="hero press" id="heroScan" aria-label="Scan a barcode"><img src="tex/hero.webp?v=4" alt="" width="780" height="760"></button>
+    <button id="scanBtn" class="scanbar press" aria-label="Scan a barcode">
+      <svg class="bc" viewBox="0 0 44 28" width="44" height="28" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="3" height="28"/><rect x="5" y="0" width="1.5" height="28"/><rect x="8.5" y="0" width="3" height="28"/><rect x="13.5" y="0" width="1.5" height="28"/><rect x="17" y="0" width="4" height="28"/><rect x="23" y="0" width="1.5" height="28"/><rect x="26.5" y="0" width="3" height="28"/><rect x="31.5" y="0" width="1.5" height="28"/><rect x="35" y="0" width="3" height="28"/><rect x="40" y="0" width="1.5" height="28"/><rect x="42.5" y="0" width="1.5" height="28"/></g></svg>
+      <span class="st">SCAN IT</span><span class="arr">→</span>
     </button>
-  </section>
-  <div class="tiles">
-    <button class="tile press" id="labelOpen"><span class="ti peach">📄</span>Label</button>
-    <button class="tile press" id="foodOpen"><span class="ti mint">🥦</span>Foods</button>
-    <button class="tile press" id="typeOpen"><span class="ti lav">🔢</span>Type</button>
-  </div>
-
-  <section class="group">
-    <h2 class="sect">Try one</h2>
-    <div class="chips" id="examples">
-      <button class="chip press" data-code="5449000000996">🥤 Coke</button>
-      <button class="chip press" data-food="broccoli">🥦 Broccoli</button>
-      <button class="chip press" data-code="0009800895007">🍫 Nutella</button>
-      <button class="chip press" data-food="blueberries">🫐 Blueberries</button>
-      <button class="chip press" data-code="0013409352311">🍖 BBQ sauce</button>
-      <button class="chip press" data-code="049000028911">🥤 Diet Coke</button>
+    <div class="modes">
+      <button class="mode press" id="labelOpen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></g></svg>Label</button>
+      <button class="mode press" id="foodOpen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-4 0-7-3.2-7-7.5C5 9 8 7 10.5 7.8c1 .3 2 .3 3 0C16 7 19 9 19 13.5 19 17.8 16 21 12 21z"/><path d="M12 7.5C12 5 13.5 3.5 16 3"/></g></svg>Foods</button>
+      <button class="mode press" id="typeOpen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16"/></g></svg>Code</button>
     </div>
-  </section>
-
-  <section class="group" id="recentGroup" hidden>
-    <div class="sect-row"><h2 class="sect">Recent</h2><button class="link" id="clearRecent">Clear</button></div>
-    <ul class="list" id="recentList"></ul>
-  </section>
-
-  <footer class="foot"><button class="link small" id="howOpen">How we score</button></footer>
+    <section class="recent" id="recentGroup" hidden>
+      <div class="rhead"><span>LAST SCANS</span><button class="link tiny" id="clearRecent">Clear</button></div>
+      <ul class="rlist" id="recentList"></ul>
+    </section>
+    <footer class="foot"><button class="link tiny" id="howOpen">How we score</button></footer>
+  </div>
 </main>
 
 <!-- RESULT -->
@@ -176,7 +166,7 @@
           <label>Fiber (g)<input id="fFiber" inputmode="decimal"></label>
         </div>
         <label>Headline<input id="fHeadline"></label>
-        <label>Container<select id="fContainer"><option value="auto">Auto</option><option value="squeeze">Squeeze bottle</option><option value="bottle">Bottle</option><option value="can">Can</option><option value="jar">Jar</option><option value="box">Box</option><option value="bag">Bag</option><option value="tub">Tub</option></select></label>
+        <label>Container<select id="fContainer"><option value="auto">Auto</option><option value="squeeze">Squeeze bottle</option><option value="bottle">Bottle</option><option value="can">Can</option><option value="jar">Jar</option><option value="box">Box</option><option value="bag">Bag</option><option value="tube">Tube</option><option value="tub">Tub</option></select></label>
         <pre id="rawText"></pre>
       </details>
       <button class="btn primary press block" id="generateBtn">Get score</button>
@@ -264,12 +254,12 @@
 
 <script src="zxing-browser.min.js"></script>
 <script src="tesseract.min.js"></script>
-<script src="estimator.js?v=3.0.0"></script>
-<script src="label.js?v=3.0.0"></script>
-<script src="score.js?v=3.0.0"></script>
-<script src="profile.js?v=3.0.0"></script>
-<script src="foods.js?v=3.0.0"></script>
-<script src="render.js?v=3.0.0"></script>
-<script src="app.js?v=3.0.0"></script>
+<script src="estimator.js?v=4.0.0"></script>
+<script src="label.js?v=4.0.0"></script>
+<script src="score.js?v=4.0.0"></script>
+<script src="profile.js?v=4.0.0"></script>
+<script src="foods.js?v=4.0.0"></script>
+<script src="render.js?v=4.0.0"></script>
+<script src="app.js?v=4.0.0"></script>
 </body>
 </html>

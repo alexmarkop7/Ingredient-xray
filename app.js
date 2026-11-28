@@ -168,6 +168,7 @@
     const sc = XRayScore.score(p, result);
     const headline = over.headline || XRay.headline(p), container = (over.container && over.container !== 'auto') ? over.container : XRay.containerType(p);
     const opt = { product: p, result, image: img, headline, container, subtitle: over.subtitle, score: sc };
+    await XRayRender.prepare(opt);
     XRayRender.draw($('poster'), opt);
     current = { p, result, code: p.code, opt, sc, img };
     // header
@@ -313,13 +314,13 @@
   function renderRecent() {
     const list = getRecent(), ul = $('recentList'); ul.innerHTML = '';
     $('recentGroup').hidden = !list.length;
-    list.slice(0, 8).forEach(x => {
-      const li = document.createElement('li');
-      li.innerHTML = `<div class="lthumb"></div><div class="ltext"><div class="ltitle"></div><div class="lsub"></div></div>${miniRing(x.score, x.color)}`;
+    list.slice(0, 10).forEach(x => {
+      const li = document.createElement('li'); li.className = 'press';
+      li.innerHTML = `<div class="lthumb"></div><div class="ltext"><div class="ltitle"></div><div class="lsc"></div></div>`;
       const th = li.querySelector('.lthumb');
       if (x.emoji) th.textContent = x.emoji; else if (x.thumb) { const i = new Image(); i.src = x.thumb; i.alt = ''; i.onerror = () => { th.textContent = '🧾'; }; th.appendChild(i); } else th.textContent = '🧾';
       li.querySelector('.ltitle').textContent = x.name;
-      li.querySelector('.lsub').textContent = [x.band, x.brand, ago(x.t)].filter(Boolean).join(' · ');
+      const sc = li.querySelector('.lsc'); sc.textContent = x.score; sc.style.color = x.color;
       li.addEventListener('click', () => { haptic(); if (x.food) openFood(x.food); else if (x.label) { const r = XRay.estimate(x.label); if (r.ok) present(x.label, r, null); } else lookup(x.code); });
       ul.appendChild(li);
     });
@@ -424,8 +425,69 @@
   }
   async function save() { if (!current) return; haptic(); const b = await blobOf($('poster')); if (b) download(b, fileName('poster')); }
 
+
+  // ---------- search (Open Food Facts by name/brand + whole foods) ----------
+  const qEl = $('q'), resEl = $('results'); let qTimer = null, qSeq = 0;
+  function brandOf(h) {
+    let b = h.brands || []; if (typeof b === 'string') b = b.split(',');
+    b = b.map(x => String(x).replace(/^[a-z]{2}:/, '').trim()).filter(Boolean)[0] || '';
+    return b.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+  async function offSearch(q) {
+    const u = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=30&langs=en&fields=code,product_name,product_name_en,brands,image_front_small_url,unique_scans_n`;
+    let r; try { r = await fetch(u); } catch (e) { r = null; }
+    if (!r || !r.ok) { await new Promise(res => setTimeout(res, 700)); r = await fetch(u); }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const hits = (j.hits || []).filter(h => h.code && (h.product_name || h.product_name_en))
+      .map((h, i) => ({ h, k: i * 0.45 - Math.log2(1 + (h.unique_scans_n || 0)) * 1.1 - (h.image_front_small_url ? 2.5 : 0) }))
+      .sort((a, b) => a.k - b.k).map(x => x.h);
+    const seen = new Set();
+    return hits.filter(h => { const key = String(h.product_name || h.product_name_en).toLowerCase().replace(/\W+/g, '') + '|' + brandOf(h).toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 8);
+  }
+  function row(thumbHTML, title, sub, right, onClick) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'rrow press';
+    b.innerHTML = `<span class="rt">${thumbHTML}</span><span class="rx"><span class="r1"></span><span class="r2"></span></span>${right || ''}`;
+    b.querySelector('.r1').textContent = title; b.querySelector('.r2').textContent = sub || '';
+    b.addEventListener('click', () => { haptic(); onClick(); }); return b;
+  }
+  function renderResults(q, prods, state) {
+    resEl.innerHTML = '';
+    const foods = XRayFoods.search(q).slice(0, 3);
+    if (foods.length) {
+      const h = document.createElement('div'); h.className = 'rsec'; h.textContent = 'WHOLE FOODS'; resEl.appendChild(h);
+      foods.forEach(f => { const sc = XRayScore.score(XRayFoods.toProduct(f), XRayFoods.composition(f)); resEl.appendChild(row(`<span class="em">${f.emoji}</span>`, f.name, 'Whole food', `<b class="rs" style="color:${sc.band.color}">${sc.score}</b>`, () => { endSearch(); openFood(f.id); })); });
+    }
+    const h2 = document.createElement('div'); h2.className = 'rsec'; h2.textContent = 'PRODUCTS'; resEl.appendChild(h2);
+    if (state === 'loading') { const d = document.createElement('div'); d.className = 'rnote'; d.innerHTML = '<span class="spinner"></span>Searching…'; resEl.appendChild(d); }
+    else if (state === 'error') { const d = document.createElement('div'); d.className = 'rnote'; d.textContent = 'Search is busy right now. Scan the barcode instead.'; resEl.appendChild(d); }
+    else if (!prods.length) { const d = document.createElement('div'); d.className = 'rnote'; d.textContent = 'No products found. Try the brand name, or scan it.'; resEl.appendChild(d); }
+    else prods.forEach(p => {
+      const img = p.image_front_small_url ? `<img src="${p.image_front_small_url.replace(/"/g, '')}" alt="" loading="lazy">` : '<span class="em">🧾</span>';
+      resEl.appendChild(row(img, p.product_name || p.product_name_en, brandOf(p), '<span class="chev">›</span>', () => { endSearch(); lookup(p.code); }));
+    });
+    resEl.hidden = false; $('homeMain').hidden = true;
+  }
+  function endSearch() { clearTimeout(qTimer); qSeq++; qEl.value = ''; qEl.blur(); $('qClear').hidden = true; resEl.hidden = true; resEl.innerHTML = ''; $('homeMain').hidden = false; }
+  function runSearch(now) {
+    const q = qEl.value.trim(); $('qClear').hidden = !q;
+    clearTimeout(qTimer);
+    if (q.length < 2) { qSeq++; resEl.hidden = true; $('homeMain').hidden = false; return; }
+    if (/^\d{8,14}$/.test(q)) { renderResults(q, [], 'loading'); if (now) { endSearch(); lookup(q); } return; }
+    renderResults(q, [], 'loading');
+    const my = ++qSeq;
+    qTimer = setTimeout(async () => {
+      try { const prods = await offSearch(q); if (my === qSeq) renderResults(q, prods, 'ok'); }
+      catch (e) { console.warn('search failed', e); if (my === qSeq) renderResults(q, [], 'error'); }
+    }, now ? 0 : 380);
+  }
+  qEl.addEventListener('input', () => runSearch(false));
+  $('searchForm').addEventListener('submit', e => { e.preventDefault(); runSearch(true); });
+  $('qClear').addEventListener('click', () => { endSearch(); qEl.focus(); });
+
   // ---------- wiring ----------
   $('scanBtn').addEventListener('click', startScan);
+  $('heroScan').addEventListener('click', startScan);
   $('stopBtn').addEventListener('click', stopScan);
   $('scanType').addEventListener('click', () => { stopScan(); openSheet('typeSheet'); setTimeout(() => $('codeInput').focus(), 300); });
   $('typeOpen').addEventListener('click', () => { openSheet('typeSheet'); setTimeout(() => $('codeInput').focus(), 300); });
@@ -436,8 +498,6 @@
   $('backBtn').addEventListener('click', () => { haptic(); show('home'); try { history.replaceState(null, '', location.pathname); } catch (e) {} });
   $('manualForm').addEventListener('submit', e => { e.preventDefault(); lookup($('codeInput').value); });
   ['fileInput', 'fileInput2'].forEach(id => $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) decodeFile(f); e.target.value = ''; }));
-  document.querySelectorAll('#examples [data-code]').forEach(b => b.addEventListener('click', () => { haptic(); lookup(b.dataset.code); }));
-  document.querySelectorAll('#examples [data-food]').forEach(b => b.addEventListener('click', () => { haptic(); openFood(b.dataset.food); }));
   $('shareBtn').addEventListener('click', share); $('shareTop').addEventListener('click', share);
   $('saveBtn').addEventListener('click', save);
   $('labelFiles').addEventListener('change', e => {
@@ -460,5 +520,5 @@
   if (qs.get('mode') === 'label') openSheet('labelSheet');
   if (qs.get('food')) openFood(qs.get('food'));
   else if (qs.get('code')) { $('codeInput').value = qs.get('code'); lookup(qs.get('code')); }
-  window.__xray = { startOnboarding, openProfile, lookup, openFood, openSheet, closeSheet, present, share, storyCanvas, setMode: m => m === 'label' ? openSheet('labelSheet') : closeSheet(), get current() { return current; } };
+  window.__xray = { endSearch, startOnboarding, openProfile, lookup, openFood, openSheet, closeSheet, present, share, storyCanvas, setMode: m => m === 'label' ? openSheet('labelSheet') : closeSheet(), get current() { return current; } };
 })();
