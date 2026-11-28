@@ -85,7 +85,20 @@
   }
   const got = src => cache[src] && cache[src].img;
   function shellFor(c) { return { squeeze: 'squeeze', bottle: 'bottle', can: 'can', jar: 'jar', box: 'box', bag: 'bag', tub: 'tub', tube: 'tube' }[c] || 'jar'; }
+  // ---------- photo library: pre-made studio images for popular products ----------
+  const LIBV = '?v=5.0'; let libP = null, LIB = null, LIBIDX = null;
+  const normCode = c => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
+  function loadLib() {
+    if (!libP) libP = fetch('lib/lib.json' + LIBV).then(r => r.json()).then(j => {
+      LIB = j; LIBIDX = {}; Object.keys(j).forEach(k => { j[k].key = k; (j[k].codes || []).forEach(c => { LIBIDX[normCode(c)] = j[k]; }); }); return j;
+    }).catch(() => (LIB = {}, LIBIDX = {}, {}));
+    return libP;
+  }
+  async function libFor(code) { await loadLib(); return (code && LIBIDX[normCode(code)]) || null; }
+  const libSrc = e => 'lib/' + e.key + '.webp' + LIBV + '.' + (e.v || 1);
   async function prepare(opt) {
+    if (opt.lib === undefined) opt.lib = (opt.product && !opt.product._whole && !opt.product._fromLabel) ? await libFor(opt.product.code) : null;
+    if (opt.lib) { const im = await loadImg(libSrc(opt.lib)); if (im) return; opt.lib = null; }
     if (!shellsP) shellsP = fetch(TEX + 'shells.json' + TV).then(r => r.json()).then(j => (SHELLS = j)).catch(() => (SHELLS = {}));
     await shellsP;
     const groups = mainGroups(opt.result.groups, opt.product._whole ? 1.5 : 3);
@@ -352,6 +365,7 @@
     const { product, result } = opt;
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
+    if (opt.lib && got(libSrc(opt.lib))) { drawLib(ctx, opt); return canvas; }
     const R = rand(1234567);
     backdrop(ctx, R);
     // headline
@@ -371,8 +385,11 @@
     if (G.img) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.drawImage(G.img, G.x0, G.y0, G.cw, G.ch); ctx.restore(); }
     drawLabels(ctx, G, layers);
 
-    if (opt.noFooter) return canvas;
-    // footer: slanted X-RAY mark between two hairlines, one-line disclosure
+    if (!opt.noFooter) footer(ctx, product);
+    return canvas;
+  }
+
+  function footer(ctx, product) {
     const fy = 1262; ctx.textAlign = 'center';
     ctx.font = `34px ${ANTON}`; const bt = 'X-RAY', bw = ctx.measureText(bt).width + 46;
     ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
@@ -382,7 +399,51 @@
     ctx.font = `600 22px ${SANS}`; ctx.fillStyle = '#7f7f86';
     const src = product._whole ? 'Typical composition · USDA' : product._fromLabel ? 'Estimate from your label · not medical advice' : 'Estimate · not medical advice · Open Food Facts';
     ctx.fillText(src, W / 2, 1318);
-    return canvas;
+  }
+
+  function headline(ctx, text, sub, y) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#ffffff';
+    let fs = 112; const hl = text || 'WHAT\'S INSIDE.';
+    do { ctx.font = `${fs}px ${ANTON}`; fs -= 4; } while (ctx.measureText(hl).width > 990 && fs > 40);
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 14; ctx.fillText(hl, W / 2, y); ctx.restore();
+    ctx.font = `700 30px ${SANS}`; ctx.fillStyle = '#a9a9b0'; if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
+    ctx.fillText(sub || 'ESTIMATED SHARE BY WEIGHT', W / 2, y + 60); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  }
+  function drawLib(ctx, opt) {
+    const e = opt.lib, im = got(libSrc(e));
+    ctx.drawImage(im, 0, 0, W, H);
+    // gentle top fade so the headline always reads
+    let g = ctx.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, 'rgba(10,10,11,0.55)'); g.addColorStop(1, 'rgba(10,10,11,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 360);
+    const ty = Math.max(172, Math.min(e.top - 170, 400));
+    headline(ctx, e.title || opt.headline, opt.subtitle, ty);
+    // labels: block per layer, de-overlapped, short elbow leaders from a dot on the glass
+    const gx1 = e.gx[1], LX = gx1 + 46, LW = W - LX - 26;
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    const n = e.labels.length, PF = n > 4 ? 54 : 62, NF = 25, LH = NF * 1.16;
+    const blocks = e.labels.map((l, i) => {
+      const [y0, y1] = e.layers[i]; ctx.font = `800 ${NF}px ${SANS}`;
+      const lines = wrap(ctx, String(l[1]).toUpperCase(), LW, 3);
+      const h = PF * 0.86 + 8 + lines.length * LH;
+      return { pct: l[0], lines, h, mid: (y0 + y1) / 2, want: (y0 + y1) / 2 };
+    });
+    // place: each block centred on its layer, pushed apart (gap 14) and kept inside [ty+110, H-120]
+    const gap = 14, lo = ty + 110, hi = H - 112;
+    blocks.forEach(b => { b.c = b.want; });
+    for (let it = 0; it < 60; it++) {
+      for (let i = 1; i < n; i++) { const a = blocks[i - 1], b = blocks[i]; const need = a.h / 2 + b.h / 2 + gap; const d = b.c - a.c; if (d < need) { const p = (need - d) / 2; a.c -= p; b.c += p; } }
+      blocks.forEach(b => { b.c = Math.max(lo + b.h / 2, Math.min(hi - b.h / 2, b.c)); });
+    }
+    blocks.forEach((b, i) => {
+      const top = b.c - b.h / 2, ly = top + PF * 0.42, dotX = gx1 - 30;
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(dotX, b.mid); ctx.lineTo(gx1 + 10, b.mid); ctx.lineTo(LX - 12, ly); ctx.lineTo(LX - 12, ly - 0.01); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(LX - 12, ly - PF * 0.36); ctx.lineTo(LX - 12, ly + PF * 0.36); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(dotX, b.mid, 5, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#3fc8ff'; ctx.font = `${PF}px ${ANTON}`; ctx.fillText(b.pct, LX, top + PF * 0.86);
+      ctx.fillStyle = '#ffffff'; ctx.font = `800 ${NF}px ${SANS}`;
+      b.lines.forEach((t, k) => ctx.fillText(t, LX, top + PF * 0.86 + 8 + NF * 0.95 + k * LH));
+    });
+    if (!opt.noFooter) footer(ctx, opt.product);
   }
 
   // keep the main ingredients (≥3%, max 4), merge the rest into "Other"
@@ -453,5 +514,5 @@
     ctx.fillStyle = '#ffffff'; ctx.font = `800 28px ${SANS}`; ctx.fillText(opt.url || 'alexmarkop7.github.io/Ingredient-xray', SW / 2, SH - 48);
     return canvas;
   }
-  root.XRayRender = { draw, drawStory, prepare, ring, mainGroups, shortName, matFor, W, H };
+  root.XRayRender = { draw, drawStory, prepare, ring, mainGroups, shortName, matFor, W, H, loadLib, libFor, libSrc, get LIB() { return LIB; } };
 })(typeof self !== 'undefined' ? self : this);

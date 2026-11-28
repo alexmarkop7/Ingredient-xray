@@ -280,7 +280,7 @@
       draft[k].forEach(v => { const b = document.createElement('button'); b.type = 'button'; b.className = 'custom press'; b.innerHTML = '<span></span><b>✕</b>'; b.firstChild.textContent = v; b.onclick = () => { draft[k] = draft[k].filter(x => x !== v); renderCustoms(root); }; c.appendChild(b); });
     });
   }
-  function commitProfile() { draft.done = true; XRayProfile.save(draft); updateAvatar(); if (current) { renderPersonal(current.p, current.result); $('pregCard').hidden = !XRayProfile.wantsPregnancy(); } }
+  function commitProfile() { if (!draft) draft = XRayProfile.get(); draft.done = true; XRayProfile.save(draft); updateAvatar(); if (current) { renderPersonal(current.p, current.result); $('pregCard').hidden = !XRayProfile.wantsPregnancy(); } }
   function updateAvatar() { const p = XRayProfile.get(); $('avDot').hidden = !(XRayProfile.hasFlags(p) || p.goals.length); }
   function startOnboarding() {
     draft = XRayProfile.get(); const ob = $('onboard'); ob.hidden = false; chipsInto(ob);
@@ -497,7 +497,32 @@
 
   // ---------- wiring ----------
   $('scanBtn').addEventListener('click', startScan);
-  $('heroScan').addEventListener('click', startScan);
+  // ---------- library hero + popular strip ----------
+  (function libHome() {
+    const hero = $('heroScan'), imgs = [...hero.querySelectorAll('img')], dots = [...hero.querySelectorAll('.herodots i')];
+    let idx = 0, lib = null;
+    XRayRender.loadLib().then(j => {
+      lib = j || {};
+      const keys = Object.keys(lib); if (!keys.length) return;
+      const list = $('popularList');
+      keys.forEach(k => {
+        const e = lib[k], b = document.createElement('button');
+        b.className = 'pcard press'; b.type = 'button';
+        b.innerHTML = '<img loading="lazy" decoding="async" width="116" height="116" alt="" src="lib/t-' + k + '.webp?v=5.0.' + (e.v || 1) + '"><span></span>';
+        b.querySelector('span').textContent = e.name || k;
+        b.addEventListener('click', () => lookup(e.codes[0]));
+        list.appendChild(b);
+      });
+      $('popularGroup').hidden = false;
+    });
+    const show = i => { imgs.forEach((m, j) => m.classList.toggle('on', j === i)); dots.forEach((d, j) => d.classList.toggle('on', j === i)); idx = i; };
+    const preload = i => { const m = imgs[i]; if (m && m.dataset.src) { m.src = m.dataset.src; delete m.dataset.src; } };
+    if (imgs.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setTimeout(() => preload(1), 1800);
+      setInterval(() => { if (document.hidden || $('homeMain').offsetParent === null) return; const n = (idx + 1) % imgs.length; preload(n); preload((n + 1) % imgs.length); const m = imgs[n]; if (m.complete && m.naturalWidth) show(n); else m.onload = () => show(n); }, 4200);
+    }
+    hero.addEventListener('click', () => { const k = imgs[idx].dataset.k; if (lib && lib[k]) lookup(lib[k].codes[0]); else startScan(); });
+  })();
   $('stopBtn').addEventListener('click', stopScan);
   $('scanType').addEventListener('click', () => { stopScan(); openSheet('typeSheet'); setTimeout(() => $('codeInput').focus(), 300); });
   $('typeOpen').addEventListener('click', () => { openSheet('typeSheet'); setTimeout(() => $('codeInput').focus(), 300); });

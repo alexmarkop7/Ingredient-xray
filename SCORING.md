@@ -67,3 +67,19 @@ This is a general aid. Always check the label.
 11. Hatch EE et al. Intake of sugar-sweetened beverages and fecundability in a North American preconception cohort. Epidemiology 2018. https://pmc.ncbi.nlm.nih.gov/articles/PMC5882510/
 12. USDA FoodData Central (whole-food values): https://fdc.nal.usda.gov/
 13. Open Food Facts (product data, ODbL): https://world.openfoodfacts.org/
+
+## Photoreal hero library (v5)
+
+22 popular products have a pre-made photoreal "X-ray" image in `lib/` (WebP, ~40–75 KB each), keyed by barcode in `lib/lib.json`. Each one shows the real package on the left and a clear replica of the same package filled with the actual ingredient matter, under studio light. We generated the images with an image model, with no text in the image. Then we corrected each layer's height in post so it matches our estimator's share by weight. The app overlays the percentages and names, so labels are always crisp and never generated. A scan or search that hits one of these barcodes shows the photo. Every other product falls back to the procedural v4 renderer. The layers are an illustration of *our estimate*, not a measurement, and not medical advice.
+
+Library: Sweet Baby Ray's BBQ, Pringles Original, Nutella, Coca-Cola, Hidden Valley Ranch, Coffee mate French Vanilla, Hellmann's Mayo, Kraft Mac & Cheese, Cheerios, Skippy Natural, Jif Natural, Smucker's Strawberry, Heinz Ketchup, Gatorade Lemon-Lime, Red Bull, Monster, Diet Coke, Doritos Nacho Cheese, Lay's Classic, Oreo, Cheez-It, Ritz.
+
+**Live on-demand version (not built).** The live version would be a small server endpoint, `/xray/<barcode>.webp`. On a cache miss it would:
+
+1. fetch the Open Food Facts front photo,
+2. run the estimator,
+3. call a hosted image-generation API with the photo as a reference and a layer prompt ordered by weight,
+4. apply the same height-correction warp, then
+5. store the WebP in a CDN bucket keyed by barcode.
+
+Each image costs about $0.04–0.08 to generate, once per barcode. After that it is served from cache for free, so the cost scales with distinct products, not scans. A moderation and quality check (layer order, no garbled text) should gate what gets cached. This repo ships with no backend and no API key. Everything is static.
