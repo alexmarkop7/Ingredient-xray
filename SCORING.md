@@ -212,3 +212,13 @@ Longevity and Macros scores are estimates from public data. They are not medical
 - **Renamed:** the second score is now called **Macros** everywhere (result screen, home cards, swaps, share card, preview images, this file). The two headline numbers are the **Longevity score** and the **Macros score**, shown as two equal rings side by side. The math did not change.
 - **Why the scores split:** when the two numbers are 25+ points apart, the "Why" box shows two reasons for each (for example a protein bar: high Macros because of protein and fiber density; low Longevity because it is heavily processed and uses an artificial sweetener). Otherwise it explains the lower score.
 - **Daily series library (Days 1-3, 30 packaged products):** each item is a real Open Food Facts record with its exact barcode and printed ingredient list, scored by the same code as the app. Items were chosen for recognizability (Trader Joe's, Whole Foods 365, Costco Kirkland, Target Good & Gather, major brands) and, where possible, for a split verdict. Data quality rule: a record is skipped if its energy and macros do not reconcile (4P + 4C + 9F within about 25-135% of kcal) or its ingredient text is garbled. Poster shares are the same estimator output the app shows when you scan the barcode.
+
+## "What's in it" checklist (X-Ray Eats)
+
+Under the two scores, X-Ray Eats shows a yes/no list. It does not change either score. Each row uses only the listed ingredients, the additive codes and the nutrition label from Open Food Facts (or your label photo):
+
+- **High fructose corn syrup**, **seed oils**, **artificial sweeteners**, **artificial dyes**, **emulsifiers**, **nitrites / nitrates**: Yes when the ingredient list (or an E-number) names one. Tap a row to see what was found.
+- **Added sugar**: grams only when the label gives an added-sugars value (green under 5 g). Without that value it says Yes when a sugar or syrup is listed, and never guesses the amount.
+- **Ultra-processed**: NOVA 4 from Open Food Facts, or the same estimate the Longevity score uses (marked as estimated).
+- **Trans fat**: Yes when partially hydrogenated oil is listed, otherwise the label value.
+- **Your allergens**: the allergy flags you set, matched against the ingredients and allergen tags.

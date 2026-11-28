@@ -1,10 +1,17 @@
-/* Ingredient X-Ray poster renderer v4: photoreal see-through container (1080x1350 canvas). */
+/* X-Ray Eats poster renderer (v10 "Playful Round" type): photoreal see-through container (1080x1350 canvas), result hero crop, 9:16 story card. */
 (function (root) {
   'use strict';
   const W = 1080, H = 1350, FLOOR = 1118;
   const TEX = 'tex/', TV = '?v=4';
-  const ANTON = "Anton, Impact, 'Arial Narrow Bold', sans-serif";
-  const SANS = "Inter, -apple-system, Helvetica, Arial, sans-serif";
+  const FRED = "Fredoka, 'Nunito', 'Varela Round', -apple-system, Helvetica, Arial, sans-serif";
+  const ANTON = FRED, SANS = FRED;   // v10: one rounded family everywhere
+  const INK = '#26211C', CREAM = '#FFF8EA', YEL = '#FFD23F';
+  // v10 palette: the score bands' system colors → darker text tones + soft bubble fills that read on cream
+  const TONES = { '#30d158': ['#1F9D55', '#DDF4E5'], '#a3d930': ['#4E8F12', '#EAF6D2'], '#ffd60a': ['#B88400', '#FFF0B8'], '#ff9f0a': ['#E26A0A', '#FFE4CC'], '#ff453a': ['#E0412F', '#FFDCD6'], '#ffb340': ['#D98200', '#FFEBC9'] };
+  function tone(c) { const t = TONES[String(c || '').toLowerCase()]; return t ? { c: t[0], s: t[1] } : { c: '#A39886', s: '#F7EEDB' }; }
+  root.XRayTone = tone;
+  const UP = new Set(['BBQ', 'PB', 'TJ', 'USDA']);
+  function sentence(t) { t = String(t || '').trim(); if (t !== t.toUpperCase()) return t; return t.toLowerCase().replace(/\b[a-z]+\b/g, w => UP.has(w.toUpperCase()) ? w.toUpperCase() : w).replace(/^\W*\w/, c => c.toUpperCase()); }
 
   function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
@@ -89,16 +96,19 @@
   const LIBV = '?v=5.0'; let libP = null, LIB = null, LIBIDX = null;
   const normCode = c => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
   function loadLib() {
-    if (!libP) libP = fetch('lib/lib.json?v=9.0').then(r => r.json()).then(j => {
+    if (!libP) libP = fetch('lib/lib.json?v=10.0').then(r => r.json()).then(j => {
       LIB = j; LIBIDX = {}; Object.keys(j).forEach(k => { j[k].key = k; (j[k].codes || []).forEach(c => { LIBIDX[normCode(c)] = j[k]; }); (j[k].foods || []).forEach(f => { LIBIDX['food:' + f] = j[k]; }); }); return j;
     }).catch(() => (LIB = {}, LIBIDX = {}, {}));
     return libP;
   }
   async function libFor(code) { await loadLib(); if (/^food:/.test(code || '')) return LIBIDX[code] || null; return (code && LIBIDX[normCode(code)]) || null; }
   const libSrc = e => 'lib/' + e.key + '.webp' + LIBV + '.' + (e.v || 1);
+  const ICON = 'icons/icon-192.png?v=10';
   async function prepare(opt) {
+    loadImg(ICON);
     if (opt.lib === undefined) opt.lib = (opt.product && !opt.product._fromLabel) ? await libFor(opt.product.code) : null;
-    if (opt.lib) { const im = await loadImg(libSrc(opt.lib)); if (im) return; opt.lib = null; }
+    if (opt.lib) { const [im] = await Promise.all([loadImg(libSrc(opt.lib)), loadImg(ICON)]); if (im) return; opt.lib = null; }
+    await loadImg(ICON);
     if (!shellsP) shellsP = fetch(TEX + 'shells.json' + TV).then(r => r.json()).then(j => (SHELLS = j)).catch(() => (SHELLS = {}));
     await shellsP;
     const groups = mainGroups(opt.result.groups, opt.product._whole ? 1.5 : 3);
@@ -324,35 +334,36 @@
     const w = Math.min(260, maxW), h = Math.min(380, maxH), x = pcx - w / 2, y = FLOOR - h;
     ctx.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(ctx, x, y, w, h, 16); ctx.fill();
     ctx.fillStyle = '#a0a0a6'; ctx.font = `700 26px ${SANS}`; ctx.textAlign = 'center';
-    wrap(ctx, (product.product_name || 'Product').toUpperCase(), w - 36, 4).forEach((l, i) => ctx.fillText(l, pcx, y + h / 2 - 30 + i * 34));
+    wrap(ctx, (product.product_name || 'Product'), w - 36, 4).forEach((l, i) => ctx.fillText(l, pcx, y + h / 2 - 30 + i * 34));
   }
 
-  function drawLabels(ctx, G, layers) {
+  function drawLabels(ctx, G, layers, S) {
+    S = S || 1;
     const LX = G.x0 + G.cw + 44, LW = W - LX - 34;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     layers.forEach(L => {
       const gp = L.g, y = (L.yTop + L.yBot) / 2, band = L.yBot - L.yTop - 4;
       const [, r] = G.at(y), edgeX = r - 12;
-      const name = shortName(gp.name).toUpperCase();
+      const name = shortName(gp.name);
       ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(edgeX, y); ctx.lineTo(LX - 14, y); ctx.stroke();
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(edgeX, y, 4.5, 0, 6.283); ctx.fill();
-      let pf = Math.min(74, Math.max(30, band * 0.52)), nf = Math.max(22, Math.min(32, pf * 0.46));
-      ctx.font = `800 ${nf}px ${SANS}`; const nl = wrap(ctx, name, LW, band > pf + nf * 2.7 ? 2 : 1);
+      let pf = Math.min(74, Math.max(30, band * 0.52)) * S, nf = Math.max(22, Math.min(32, pf * 0.46)) * S;
+      ctx.font = `500 ${nf}px ${SANS}`; const nl = wrap(ctx, name, LW, band > pf + nf * 2.7 ? 2 : 1);
       const need2 = pf * 0.95 + nl.length * nf * 1.12 + 4;
       if (band >= need2 && band >= 88) {
         const top = y - need2 / 2;
-        ctx.fillStyle = '#3fc8ff'; ctx.font = `${pf}px ${ANTON}`; ctx.fillText(gp.label, LX, top + pf * 0.48);
-        ctx.fillStyle = '#ffffff'; ctx.font = `800 ${nf}px ${SANS}`;
+        ctx.fillStyle = YEL; ctx.font = `600 ${pf}px ${ANTON}`; ctx.fillText(gp.label, LX, top + pf * 0.48);
+        ctx.fillStyle = '#ffffff'; ctx.font = `500 ${nf}px ${SANS}`;
         nl.forEach((l, i) => ctx.fillText(l, LX, top + pf * 0.95 + 4 + nf * 0.56 + i * nf * 1.12));
       } else {
-        let fs = Math.max(26, Math.min(42, band * 0.66));
-        const fit = () => { ctx.font = `${fs}px ${ANTON}`; const a = ctx.measureText(gp.label + '  ').width; ctx.font = `800 ${fs * 0.7}px ${SANS}`; return a + ctx.measureText(name).width; };
+        let fs = Math.max(26, Math.min(42, band * 0.66)) * S;
+        const fit = () => { ctx.font = `600 ${fs}px ${ANTON}`; const a = ctx.measureText(gp.label + '  ').width; ctx.font = `500 ${fs * 0.7}px ${SANS}`; return a + ctx.measureText(name).width; };
         while (fit() > LW && fs > 22) fs -= 1;
-        ctx.font = `${fs}px ${ANTON}`; ctx.fillStyle = '#3fc8ff'; ctx.fillText(gp.label, LX, y + 1);
+        ctx.font = `600 ${fs}px ${ANTON}`; ctx.fillStyle = YEL; ctx.fillText(gp.label, LX, y + 1);
         const pw = ctx.measureText(gp.label + '  ').width;
-        ctx.font = `800 ${fs * 0.7}px ${SANS}`; let nm = name;
+        ctx.font = `500 ${fs * 0.7}px ${SANS}`; let nm = name;
         while (ctx.measureText(nm).width > LW - pw && nm.length > 3) nm = nm.slice(0, -2).trim() + '…';
         ctx.fillStyle = '#ffffff'; ctx.fillText(nm, LX + pw, y + 2);
       }
@@ -365,16 +376,11 @@
     const { product, result } = opt;
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
-    if (opt.lib && got(libSrc(opt.lib))) { drawLib(ctx, opt); return canvas; }
+    if (opt.lib && got(libSrc(opt.lib))) { canvas._bounds = drawLib(ctx, opt); return canvas; }
     const R = rand(1234567);
     backdrop(ctx, R);
     // headline
-    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#ffffff';
-    let fs = 112; const hl = opt.headline || 'WHAT\'S INSIDE.';
-    do { ctx.font = `${fs}px ${ANTON}`; fs -= 4; } while (ctx.measureText(hl).width > 990 && fs > 40);
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 14; ctx.fillText(hl, W / 2, 172); ctx.restore();
-    ctx.font = `700 30px ${SANS}`; ctx.fillStyle = '#a9a9b0'; if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
-    ctx.fillText(opt.subtitle || 'ESTIMATED SHARE BY WEIGHT', W / 2, 232); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    if (!opt.noHeadline) headline(ctx, opt.headline, opt.subtitle, 172);
 
     const G = geometry(opt.container);
     const groups = mainGroups(result.groups, product._whole ? 1.5 : 3);
@@ -383,31 +389,37 @@
     floorShadow(ctx, G.cx, G.cw * 0.95);
     const layers = drawContents(ctx, G, groups, product, R);
     if (G.img) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.drawImage(G.img, G.x0, G.y0, G.cw, G.ch); ctx.restore(); }
-    drawLabels(ctx, G, layers);
+    drawLabels(ctx, G, layers, opt.noHeadline ? 1.2 : 1.08);
+    canvas._G = G;
 
     if (!opt.noFooter) footer(ctx, product);
     return canvas;
   }
 
+  // the X-Ray Eats lockup (Scan Bite icon + wordmark), centred on cx, icon height h
+  function lockup(ctx, cx, cy, h, color, align) {
+    const icon = got(ICON); ctx.save(); ctx.font = `600 ${Math.round(h * 0.66)}px ${FRED}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    const tw = ctx.measureText('X-Ray Eats').width, gap = h * 0.26, tot = h + gap + tw, x0 = align === 'left' ? cx : cx - tot / 2;
+    if (icon) ctx.drawImage(icon, x0, cy - h / 2, h, h); else { ctx.fillStyle = YEL; roundRect(ctx, x0, cy - h / 2, h, h, h * 0.22); ctx.fill(); }
+    ctx.fillStyle = color || '#ffffff'; ctx.fillText('X-Ray Eats', x0 + h + gap, cy + h * 0.03); ctx.restore();
+    return tot;
+  }
   function footer(ctx, product) {
-    const fy = 1262; ctx.textAlign = 'center';
-    ctx.font = `34px ${ANTON}`; const bt = 'X-RAY', bw = ctx.measureText(bt).width + 46;
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(140, fy); ctx.lineTo(W / 2 - bw / 2 - 26, fy); ctx.moveTo(W / 2 + bw / 2 + 26, fy); ctx.lineTo(W - 140, fy); ctx.stroke();
-    ctx.save(); ctx.translate(W / 2, fy); ctx.transform(1, 0, -0.2, 1, 0, 0); ctx.fillStyle = '#ffffff'; ctx.fillRect(-bw / 2, -24, bw, 48); ctx.restore();
-    ctx.fillStyle = '#0b0b0c'; ctx.fillText(bt, W / 2, fy + 14);
-    ctx.font = `600 22px ${SANS}`; ctx.fillStyle = '#7f7f86';
+    const fy = 1258;
+    ctx.save(); ctx.globalAlpha = 1; lockup(ctx, W / 2, fy, 58, '#ffffff'); ctx.restore();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.font = `400 22px ${SANS}`; ctx.fillStyle = 'rgba(255,255,255,0.55)';
     const src = product._whole ? 'Typical composition · USDA' : product._fromLabel ? 'Estimate from your label · not medical advice' : 'Estimate · not medical advice · Open Food Facts';
-    ctx.fillText(src, W / 2, 1318);
+    ctx.fillText(src, W / 2, 1322);
   }
 
   function headline(ctx, text, sub, y) {
-    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#ffffff';
-    let fs = 112; const hl = text || 'WHAT\'S INSIDE.';
-    do { ctx.font = `${fs}px ${ANTON}`; fs -= 4; } while (ctx.measureText(hl).width > 990 && fs > 40);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#ffffff'; if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    let fs = 96; const hl = sentence(text || "What's inside.");
+    do { ctx.font = `600 ${fs}px ${FRED}`; fs -= 4; } while (ctx.measureText(hl).width > 980 && fs > 40);
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 14; ctx.fillText(hl, W / 2, y); ctx.restore();
-    ctx.font = `700 30px ${SANS}`; ctx.fillStyle = '#a9a9b0'; if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
-    ctx.fillText(sub || 'ESTIMATED SHARE BY WEIGHT', W / 2, y + 60); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.font = `500 30px ${FRED}`; ctx.fillStyle = YEL;
+    ctx.fillText(sentence(sub || 'Estimated share by weight'), W / 2, y + 58);
   }
   function drawLib(ctx, opt) {
     const e = opt.lib, im = got(libSrc(e));
@@ -415,19 +427,19 @@
     // gentle top fade so the headline always reads
     let g = ctx.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, 'rgba(10,10,11,0.55)'); g.addColorStop(1, 'rgba(10,10,11,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 360);
     const ty = Math.max(172, Math.min(e.top - 170, 400));
-    headline(ctx, e.title || opt.headline, opt.subtitle, ty);
+    if (!opt.noHeadline) headline(ctx, e.title || opt.headline, opt.subtitle, ty);
     // labels: block per layer, de-overlapped, short elbow leaders from a dot on the glass
     const gx1 = e.gx[1], LX = gx1 + 46, LW = W - LX - 26;
     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    const n = e.labels.length, PF = n > 4 ? 54 : 62, NF = 25, LH = NF * 1.16;
+    const n = e.labels.length, big = opt.noHeadline ? 1.24 : 1.1, PF = (n > 4 ? 54 : 62) * big, NF = Math.round(25 * big), LH = NF * 1.16;
     const blocks = e.labels.map((l, i) => {
-      const [y0, y1] = e.layers[i]; ctx.font = `800 ${NF}px ${SANS}`;
-      const lines = wrap(ctx, String(l[1]).toUpperCase(), LW, 3);
+      const [y0, y1] = e.layers[i]; ctx.font = `500 ${NF}px ${SANS}`;
+      const lines = wrap(ctx, String(l[1]), LW, 3);
       const h = PF * 0.86 + 8 + lines.length * LH;
       return { pct: l[0], lines, h, mid: (y0 + y1) / 2, want: (y0 + y1) / 2 };
     });
     // place: each block centred on its layer, pushed apart (gap 14) and kept inside [ty+110, H-120]
-    const gap = 14, lo = ty + 110, hi = H - 112;
+    const gap = 14, lo = opt.noHeadline ? Math.min(ty + 110, e.top - 20) : ty + 110, hi = H - 112;
     blocks.forEach(b => { b.c = b.want; });
     for (let it = 0; it < 60; it++) {
       for (let i = 1; i < n; i++) { const a = blocks[i - 1], b = blocks[i]; const need = a.h / 2 + b.h / 2 + gap; const d = b.c - a.c; if (d < need) { const p = (need - d) / 2; a.c -= p; b.c += p; } }
@@ -439,11 +451,12 @@
       ctx.beginPath(); ctx.moveTo(dotX, b.mid); ctx.lineTo(gx1 + 10, b.mid); ctx.lineTo(LX - 12, ly); ctx.lineTo(LX - 12, ly - 0.01); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(LX - 12, ly - PF * 0.36); ctx.lineTo(LX - 12, ly + PF * 0.36); ctx.stroke();
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(dotX, b.mid, 5, 0, 6.283); ctx.fill();
-      ctx.fillStyle = '#3fc8ff'; ctx.font = `${PF}px ${ANTON}`; ctx.fillText(b.pct, LX, top + PF * 0.86);
-      ctx.fillStyle = '#ffffff'; ctx.font = `800 ${NF}px ${SANS}`;
+      ctx.fillStyle = YEL; ctx.font = `600 ${PF}px ${ANTON}`; ctx.fillText(b.pct, LX, top + PF * 0.86);
+      ctx.fillStyle = '#ffffff'; ctx.font = `500 ${NF}px ${SANS}`;
       b.lines.forEach((t, k) => ctx.fillText(t, LX, top + PF * 0.86 + 8 + NF * 0.95 + k * LH));
     });
     if (!opt.noFooter) footer(ctx, opt.product);
+    return { top: Math.min(...blocks.map(b => b.c - b.h / 2)), bottom: Math.max(...blocks.map(b => b.c + b.h / 2)) };
   }
 
   // keep the main ingredients (≥3%, max 4), merge the rest into "Other"
@@ -481,58 +494,94 @@
     const a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2 * Math.max(0.01, score / 100);
     ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 30; ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke(); ctx.restore();
   }
-  /** 9:16 story card in the Exposé look: big score, the see-through render, 2 reasons, one-line disclosure */
-  function drawStory(canvas, opt) {
-    const SW = 1080, SH = 1920; canvas.width = SW; canvas.height = SH;
-    const ctx = canvas.getContext('2d'); const sc = opt.score;
-    ctx.fillStyle = '#0a0a0b'; ctx.fillRect(0, 0, SW, SH);
-    const pc = document.createElement('canvas'); draw(pc, Object.assign({}, opt, { noFooter: true }));
-    // title
-    ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff';
-    let fs = 70; const t = String(opt.title || opt.product.product_name || 'This food').toUpperCase();
-    do { ctx.font = `${fs}px ${ANTON}`; fs -= 2; } while (ctx.measureText(t).width > 940 && fs > 40);
-    ctx.fillText(wrap(ctx, t, 940, 1)[0], 70, 140);
-    // v8: lead with the surprising fact, in plain words
-    let fy = 140;
-    if (opt.fact) { ctx.font = `700 42px ${SANS}`; ctx.fillStyle = '#ececf0'; wrap(ctx, opt.fact, 940, 2).forEach((ln, i) => ctx.fillText(ln, 70, 206 + i * 54)); fy = 206 + 54; }
-    // v9: two equal scores side by side (Longevity left, Macros right)
-    const mac = sc.macros || {}, base = Math.max(470, fy + 230);
-    const drawScore = (x, num, label, band, color, align) => {
-      const t = num == null ? '–' : String(num);
-      ctx.textAlign = 'left'; ctx.font = `150px ${ANTON}`; const nw = ctx.measureText(t).width;
-      ctx.font = `40px ${ANTON}`; const sw = ctx.measureText('/100').width;
-      const x0 = align === 'left' ? x : x - (nw + 12 + sw);
-      ctx.font = `150px ${ANTON}`; ctx.fillStyle = color || '#8d8d94'; ctx.fillText(t, x0, base);
-      ctx.font = `40px ${ANTON}`; ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillText('/100', x0 + nw + 12, base);
-      ctx.font = `56px ${ANTON}`; ctx.fillStyle = '#ffffff'; ctx.fillText((band || '').toUpperCase(), x0, base - 168);
-      ctx.font = `800 24px ${SANS}`; ctx.fillStyle = '#8d8d94'; if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
-      ctx.fillText(label, x0, base + 46); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    };
-    drawScore(70, sc.score, 'LONGEVITY SCORE', sc.band.name, sc.band.color, 'left');
-    if (mac.ok) drawScore(SW - 70, mac.score, 'MACROS SCORE', mac.band.name, mac.band.color, 'right');
-    else drawScore(SW - 70, null, 'MACROS SCORE', 'INCOMPLETE', '#8d8d94', 'right');
-    ctx.textAlign = 'left';
-    if (opt.goalPill) {
-      ctx.font = `800 30px ${SANS}`; ctx.textAlign = 'center'; const gw = ctx.measureText(opt.goalPill.text).width + 60, gy = base + 112;
-      ctx.save(); ctx.translate(SW / 2, gy); ctx.transform(1, 0, -0.18, 1, 0, 0); ctx.fillStyle = opt.goalPill.color; ctx.fillRect(-gw / 2, -29, gw, 58); ctx.restore();
-      ctx.fillStyle = '#0a0a0b'; ctx.fillText(opt.goalPill.text, SW / 2, gy + 11); ctx.textAlign = 'left';
+  /** result-screen hero: the poster scene without headline/footer, cropped to the product + labels */
+  function drawHero(canvas, opt, aspect) {
+    const tmp = document.createElement('canvas'); draw(tmp, Object.assign({}, opt, { noFooter: true, noHeadline: true }));
+    let y0, y1, keep = null;
+    if (tmp._bounds && opt.lib) {
+      const e = opt.lib, lay = e.layers, bt = tmp._bounds;
+      y0 = Math.min(e.top - 80, lay[0][0] - 60, bt.top - 40); y1 = Math.max(lay[lay.length - 1][1] + 70, bt.bottom + 34); keep = [Math.min(e.top - 30, bt.top - 12), Math.max(bt.bottom + 16, lay[lay.length - 1][1] + 16)];
+    } else if (tmp._G) {
+      const G = tmp._G; y0 = Math.min(G.y0, FLOOR - 640) - 50; y1 = FLOOR + 70;
+    } else { y0 = 240; y1 = 1200; }
+    y0 = Math.max(0, Math.round(y0)); y1 = Math.min(H, Math.round(y1));
+    if (y1 - y0 < 640) { const c = (y0 + y1) / 2; y0 = Math.max(0, Math.round(c - 320)); y1 = Math.min(H, y0 + 640); }
+    if (aspect) {   // fixed aspect (cards, thumbs, OG): grow or trim the window around its centre, inside the poster
+      const want = Math.min(H, Math.round(W / aspect)), cur = y1 - y0;
+      y0 = Math.round(want < cur ? y0 + (cur - want) * 0.3 : y0 - (want - cur) / 2); y1 = y0 + want;
+      if (keep && keep[1] - keep[0] + 20 > want) {   // labels taller than the frame: shrink the scene to fit, pad the sides with the backdrop
+        const need = keep[1] - keep[0] + 20, sy = Math.max(0, keep[0] - 10), k = want / need, dw = Math.round(W * k);
+        canvas.width = W; canvas.height = want; const c = canvas.getContext('2d');
+        const px = tmp.getContext('2d').getImageData(4, Math.min(H - 1, sy + 10), 1, Math.min(need, H - sy) - 20).data; let r = 0, g = 0, b = 0, n = px.length / 4;
+        for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i + 1]; b += px[i + 2]; }
+        c.fillStyle = `rgb(${r / n | 0},${g / n | 0},${b / n | 0})`; c.fillRect(0, 0, W, want);
+        const ox = Math.round((W - dw) / 2), bg = c.fillStyle; c.drawImage(tmp, 0, sy, W, Math.min(need, H - sy), ox, 0, dw, Math.round(Math.min(need, H - sy) * k));
+        [[ox, ox + 40], [ox + dw, ox + dw - 40]].forEach(([a0, a1]) => { const gr = c.createLinearGradient(a0, 0, a1, 0); gr.addColorStop(0, bg); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(Math.min(a0, a1) - 1, 0, 42, want); });
+        return canvas;
+      }
+      if (keep) y0 = Math.round(Math.min(keep[0], Math.max(keep[1] - want, y0))), y1 = y0 + want; if (y0 < 0) { y1 -= y0; y0 = 0; } if (y1 > H) { y0 -= y1 - H; y1 = H; }
     }
-    // render
-    const top = base + (opt.goalPill ? 170 : 90), pw = 880, ph = pw * 1290 / 1080;
-    ctx.save(); roundRect(ctx, (SW - pw) / 2, top, pw, ph, 30); ctx.clip(); ctx.drawImage(pc, 0, 0, 1080, 1290, (SW - pw) / 2, top, pw, ph); ctx.restore();
-    // nutrition chips (fall back to longevity reasons)
-    const chips = (mac.ok && mac.chips && mac.chips.length ? mac.chips.slice(0, 4).map(c => ({ text: c.label, kind: c.kind })) : sc.reasons.slice(0, 2).map(r => ({ text: (r.pts > 0 ? '↑ ' : '↓ ') + r.chip, kind: r.pts > 0 ? 'up' : 'down' })));
-    ctx.font = `800 30px ${SANS}`; ctx.textAlign = 'center';
-    const cw2 = chips.map(r => ctx.measureText(r.text.toUpperCase()).width + 50), gap = 14;
-    let x = SW / 2 - (cw2.reduce((a, v) => a + v, 0) + gap * Math.max(0, chips.length - 1)) / 2; const yC = top + ph + 70;
-    chips.forEach((r, i) => {
-      const col = r.kind === 'up' ? '#45cf8c' : r.kind === 'amb' ? '#ffb340' : '#ff6b5e';
-      ctx.save(); ctx.translate(x + cw2[i] / 2, yC - 6); ctx.transform(1, 0, -0.18, 1, 0, 0); ctx.fillStyle = col; ctx.fillRect(-cw2[i] / 2, -30, cw2[i], 60); ctx.restore();
-      ctx.fillStyle = '#0a0a0b'; ctx.fillText(r.text.toUpperCase(), x + cw2[i] / 2, yC + 6); x += cw2[i] + gap;
-    });
-    ctx.fillStyle = '#76767d'; ctx.font = `600 26px ${SANS}`; ctx.fillText('Estimate · not medical advice', SW / 2, SH - 92);
-    ctx.fillStyle = '#ffffff'; ctx.font = `800 28px ${SANS}`; ctx.fillText(opt.url || 'alexmarkop7.github.io/Ingredient-xray', SW / 2, SH - 48);
+    canvas.width = W; canvas.height = y1 - y0;
+    canvas.getContext('2d').drawImage(tmp, 0, y0, W, y1 - y0, 0, 0, W, y1 - y0);
     return canvas;
   }
-  root.XRayRender = { draw, drawStory, prepare, ring, mainGroups, shortName, matFor, W, H, loadLib, libFor, libSrc, get LIB() { return LIB; } };
+  function ring(ctx, x, y, r, lw, score, color, track) {
+    ctx.lineCap = 'round'; ctx.lineWidth = lw;
+    ctx.strokeStyle = track || 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    if (score == null) return;
+    const a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2 * Math.max(0.01, score / 100);
+    ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke();
+  }
+  /** 9:16 story card, Playful Round: cream, lockup, product, two equal score bubbles, the X-ray, chips, link */
+  function drawStory(canvas, opt) {
+    const SW = 1080, SH = 1920; canvas.width = SW; canvas.height = SH;
+    const ctx = canvas.getContext('2d'); const sc = opt.score, mac = sc.macros || {};
+    ctx.fillStyle = CREAM; ctx.fillRect(0, 0, SW, SH);
+    // soft bubbles in the corners
+    ctx.fillStyle = 'rgba(255,210,63,0.20)'; ctx.beginPath(); ctx.arc(SW + 40, 120, 260, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(-60, SH - 140, 220, 0, 6.283); ctx.fill();
+    lockup(ctx, 70, 128, 84, INK, 'left');
+    // title + fact
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = INK;
+    let fs = 82; const t = String(opt.title || opt.product.product_name || 'This food');
+    do { ctx.font = `600 ${fs}px ${FRED}`; fs -= 2; } while (wrap(ctx, t, 940, 2).length > 1 && ctx.measureText(t).width > 940 * 1.9 && fs > 52);
+    const tl = wrap(ctx, t, 940, 2); tl.forEach((ln, i) => ctx.fillText(ln, 70, 290 + i * (fs + 8)));
+    let y = 290 + (tl.length - 1) * (fs + 8);
+    if (opt.fact) { ctx.font = `400 40px ${FRED}`; ctx.fillStyle = '#6F655A'; const fl = wrap(ctx, opt.fact, 940, 2); fl.forEach((ln, i) => ctx.fillText(ln, 70, y + 70 + i * 52)); y += 70 + (fl.length - 1) * 52; }
+    // two equal bubbles
+    const by = y + 50, bw = 455, bh = 330, gap = 30;
+    const bubble = (x, num, label, band, color) => {
+      const T = tone(color); ctx.fillStyle = T.s; roundRect(ctx, x, by, bw, bh, 80); ctx.fill();
+      ring(ctx, x + bw / 2, by + 140, 96, 30, num, T.c, 'rgba(255,255,255,0.85)');
+      ctx.textAlign = 'center'; ctx.fillStyle = T.c; ctx.font = `600 ${num != null && num >= 100 ? 88 : 104}px ${FRED}`; ctx.textBaseline = 'middle'; ctx.fillText(num == null ? '–' : String(num), x + bw / 2, by + 146);
+      ctx.textBaseline = 'alphabetic'; ctx.fillStyle = INK; ctx.font = `600 44px ${FRED}`; ctx.fillText(label, x + bw / 2, by + 290 - 16);
+      ctx.fillStyle = T.c; ctx.font = `500 32px ${FRED}`; ctx.fillText(band || '', x + bw / 2, by + 314);
+    };
+    bubble(70, sc.score, 'Longevity', sc.band.name, sc.band.color);
+    if (mac.ok) bubble(70 + bw + gap, mac.score, 'Macros', mac.band.name, mac.band.color); else bubble(70 + bw + gap, null, 'Macros', 'Incomplete', null);
+    y = by + bh;
+    if (opt.goalPill) {
+      ctx.font = `500 34px ${FRED}`; ctx.textAlign = 'center'; const T = tone(opt.goalPill.color), gw = ctx.measureText(opt.goalPill.text).width + 70, gy = y + 34;
+      ctx.fillStyle = T.s; roundRect(ctx, SW / 2 - gw / 2, gy, gw, 66, 33); ctx.fill(); ctx.fillStyle = T.c; ctx.fillText(opt.goalPill.text, SW / 2, gy + 45); y = gy + 66;
+    }
+    // the X-ray, in a dark rounded card, fit into what's left above the chips
+    const hc = drawHero(document.createElement('canvas'), opt);
+    const top = y + 40, maxH = SH - 300 - top; let pw = 940, ph = pw * hc.height / hc.width; if (ph > maxH) { ph = maxH; pw = ph * hc.width / hc.height; }
+    const px = (SW - pw) / 2;
+    ctx.save(); roundRect(ctx, 70, top, 940, ph, 70); ctx.clip(); ctx.fillStyle = '#17171a'; ctx.fillRect(70, top, 940, ph); ctx.drawImage(hc, px, top, pw, ph); ctx.restore();
+    // chips (macro chips, else the top longevity reasons)
+    const chips = (mac.ok && mac.chips && mac.chips.length ? mac.chips.slice(0, 4).map(c => ({ text: c.label, kind: c.kind })) : (sc.reasons || []).filter(r => r.chip).slice(0, 3).map(r => ({ text: r.chip, kind: r.pts > 0 ? 'up' : 'down' })));
+    ctx.font = `500 34px ${FRED}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const cw2 = chips.map(r => ctx.measureText(r.text).width + 56), cg = 14;
+    let x = SW / 2 - (cw2.reduce((a, v) => a + v, 0) + cg * Math.max(0, chips.length - 1)) / 2; const yC = top + ph + 78;
+    chips.forEach((r, i) => {
+      const T = r.kind === 'up' ? ['#DDF4E5', '#157a40'] : r.kind === 'amb' ? ['#FFEBC9', '#a35f00'] : ['#FFDCD6', '#b8301f'];
+      ctx.fillStyle = T[0]; roundRect(ctx, x, yC - 33, cw2[i], 66, 33); ctx.fill(); ctx.fillStyle = T[1]; ctx.fillText(r.text, x + cw2[i] / 2, yC + 1); x += cw2[i] + cg;
+    });
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#A39886'; ctx.font = `400 28px ${FRED}`; ctx.fillText('Estimate · not medical advice', SW / 2, SH - 104);
+    ctx.fillStyle = INK; ctx.font = `600 34px ${FRED}`; ctx.fillText(opt.url || 'alexmarkop7.github.io/Ingredient-xray', SW / 2, SH - 56);
+    return canvas;
+  }
+  root.XRayRender = { draw, drawStory, drawHero, prepare, ring, lockup, tone, mainGroups, shortName, matFor, W, H, loadLib, libFor, libSrc, get LIB() { return LIB; } };
 })(typeof self !== 'undefined' ? self : this);

@@ -1,4 +1,4 @@
-/* Ingredient X-Ray estimator.
+/* X-Ray Eats estimator.
  * Turns an Open Food Facts product into estimated weight shares per ingredient.
  * Method: label order (descending weight) + stated % + "contains less than 2%" caps
  * define the feasible set; nutrition facts (sugar, fat, salt, protein, dry matter)

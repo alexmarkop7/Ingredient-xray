@@ -598,6 +598,12 @@
 "label": "Low sat fat",
 "kind": "up",
 "pri": 44
+},
+{
+"key": "notrans",
+"label": "No trans fat",
+"kind": "up",
+"pri": 28
 }
 ]
 },
@@ -1125,6 +1131,18 @@
 "label": "Low sat fat",
 "kind": "up",
 "pri": 44
+},
+{
+"key": "ls",
+"label": "Low sugar",
+"kind": "up",
+"pri": 40
+},
+{
+"key": "notrans",
+"label": "No trans fat",
+"kind": "up",
+"pri": 28
 }
 ]
 },
@@ -1551,6 +1569,12 @@
 "label": "Low sat fat",
 "kind": "up",
 "pri": 44
+},
+{
+"key": "ls",
+"label": "Low sugar",
+"kind": "up",
+"pri": 40
 }
 ]
 },
@@ -1871,6 +1895,18 @@
 "label": "Low sodium",
 "kind": "up",
 "pri": 46
+},
+{
+"key": "lsat",
+"label": "Low sat fat",
+"kind": "up",
+"pri": 44
+},
+{
+"key": "ls",
+"label": "Low sugar",
+"kind": "up",
+"pri": 40
 }
 ]
 },
@@ -1964,6 +2000,12 @@
 "label": "Low sodium",
 "kind": "up",
 "pri": 46
+},
+{
+"key": "ls",
+"label": "Low sugar",
+"kind": "up",
+"pri": 40
 }
 ]
 },

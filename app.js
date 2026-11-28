@@ -17,7 +17,8 @@
     if (err) toastTimer = setTimeout(() => { t.hidden = true; }, action ? 9000 : 6000);
   }
   function toast(msg) { setStatus(msg); toastTimer = setTimeout(() => { $('status').hidden = true; }, 3500); }
-  const fontsReady = Promise.all([document.fonts.load('104px Anton'), document.fonts.load('800 25px Inter'), document.fonts.load('500 20px Inter')]).catch(() => {});
+  const fontsReady = Promise.all([document.fonts.load('600 60px Fredoka'), document.fonts.load('500 25px Fredoka'), document.fonts.load('400 20px Fredoka')]).catch(() => {});
+  const tone = c => XRayTone(c);
 
   // ---------- views & sheets ----------
   function show(view) {
@@ -188,14 +189,15 @@
     $('pName').textContent = p.product_name || (p._fromLabel ? 'From your label' : 'Product');
     const mac = sc.macros || {};
     $('pBrand').textContent = p._whole ? ('Whole food · ' + (mac.srvKnown ? Math.round(mac.srv) + ' ' + (mac.unit || 'g') + ' serving' : 'typical serving')) : p._fromLabel ? 'Read from a label photo' : [brand, p.quantity].filter(Boolean).join(' · ') || ('Barcode ' + p.code);
-    $('navTitle').textContent = p.product_name || '';
+    $('navTitle').textContent = (opt.lib && opt.lib.name) || p.product_name || (p._fromLabel ? 'Your label' : 'Product');
     const th = $('thumb'); th.innerHTML = '';
     if (p._emoji) th.textContent = p._emoji; else if (img) { const i = new Image(); i.src = img.src; i.alt = ''; th.appendChild(i); } else th.textContent = '🧾';
     // longevity + macros rings
-    const col = sc.band.color;
-    $('rg0').setAttribute('stop-color', col); $('rg1').setAttribute('stop-color', shade(col));
-    const prog = $('ringProg'); prog.style.transition = 'none'; prog.style.strokeDashoffset = 590.6; prog.style.setProperty('--glow', col + '88');
-    $('band').textContent = sc.band.name; $('band').style.color = col;
+    const col = sc.band.color, T = tone(col);
+    $('scoreCol').style.setProperty('--tone', T.c); $('scoreCol').style.setProperty('--soft', T.s);
+    const prog = $('ringProg'); prog.style.transition = 'none'; prog.style.strokeDashoffset = 590.6;
+    $('band').textContent = sc.band.name;
+    try { XRayRender.drawHero($('hero'), opt); } catch (e) { console.warn('hero', e); }
     renderMacros(sc);
     $('verdict').textContent = verdictLine(p, result, sc);
     renderWhy(sc, result);
@@ -213,6 +215,7 @@
     const pg = $('preg'); pg.innerHTML = '';
     sc.pregnancy.forEach(f => { const li = document.createElement('li'); li.innerHTML = `<span class="dot ${f.level}"></span><span><span class="t"></span>${f.src ? '<span class="src"></span>' : ''}</span>`; li.querySelector('.t').textContent = f.text; if (f.src) li.querySelector('.src').textContent = '· ' + f.src; pg.appendChild(li); });
     renderPersonal(p, result);
+    renderChecklist(p, result, sc);
     renderGoal();
     $('pregCard').hidden = !XRayProfile.wantsPregnancy() || XRayProfile.get().goal === 'pregnancy';
     $('details').open = false;
@@ -300,15 +303,14 @@
     chips.innerHTML = ''; if (list) list.innerHTML = '';
     const mp = $('macroProg'); mp.style.transition = 'none'; mp.style.strokeDashoffset = 590.6;
     if (!m || !m.ok) {
-      $('macroNum').textContent = '–'; $('macroBand').textContent = 'Incomplete'; $('macroBand').style.color = '#9a9aa2';
-      $('mg0').setAttribute('stop-color', '#5c5c64'); $('mg1').setAttribute('stop-color', '#3a3a40');
+      $('macroNum').textContent = '–'; $('macroBand').textContent = 'Incomplete';
+      { const T = tone('#9a9aa2'); $('macroCol').style.setProperty('--tone', T.c); $('macroCol').style.setProperty('--soft', T.s); }
       miss.hidden = false; block.hidden = true; if (det) det.hidden = true; return;
     }
     miss.hidden = true; block.hidden = false; if (det) det.hidden = false;
-    const col = m.band.color;
-    $('mg0').setAttribute('stop-color', col); $('mg1').setAttribute('stop-color', shade(col));
-    mp.style.setProperty('--glow', col + '88');
-    $('macroBand').textContent = m.band.name; $('macroBand').style.color = col;
+    const col = m.band.color, T = tone(col);
+    $('macroCol').style.setProperty('--tone', T.c); $('macroCol').style.setProperty('--soft', T.s);
+    $('macroBand').textContent = m.band.name;
     m.chips.forEach(c => chips.appendChild(chipEl(c)));
     const split = m.split, bar = $('macSplit');
     if (split) {
@@ -346,7 +348,7 @@
     const chip = (txt, cls) => { const c = document.createElement('span'); c.className = 'rchip ' + cls; c.textContent = txt; chips.appendChild(c); };
     const addRow = (pts, label, detail, cls) => { const li = document.createElement('li'); li.innerHTML = `<span class="pts ${cls || (pts > 0 ? 'up' : 'down')}"></span><div><div class="rlabel"></div><div class="rdetail"></div></div>`; li.querySelector('.pts').textContent = pts === '' ? '•' : (pts > 0 ? '+' : '') + pts; li.querySelector('.rlabel').textContent = label; li.querySelector('.rdetail').textContent = detail || ''; list.appendChild(li); };
     if (goal === 'pregnancy') {
-      const L = sc.pregLens, col = L.level === 'red' ? '#ff453a' : L.level === 'amber' ? '#ffb340' : '#30d158';
+      const L = sc.pregLens, col = tone(L.level === 'red' ? '#ff453a' : L.level === 'amber' ? '#ffb340' : '#30d158').c;
       ring.classList.add('emoji'); $('goalNum').textContent = L.level === 'red' ? '⛔' : L.level === 'amber' ? '⚠️' : '✅'; prog.style.strokeDashoffset = 0; ring.style.setProperty('--gc', col);
       $('goalKicker').textContent = 'Pregnancy lens'; $('goalBand').textContent = L.label; $('goalBand').style.color = col;
       L.flags.slice(0, 3).forEach(f => chip(f.short, f.level === 'red' ? 'down' : 'amb')); L.credits.slice(0, 4).forEach(f => chip('+ ' + f.short, 'cr'));
@@ -361,8 +363,8 @@
     ring.classList.remove('emoji');
     const g = sc.goals && sc.goals[goal], name = goal === 'muscle' ? 'Build muscle' : 'Lose weight';
     $('goalKicker').textContent = name + ' score';
-    if (!g) { $('goalNum').textContent = '–'; prog.style.strokeDashoffset = 263.9; $('goalBand').textContent = 'No nutrition data'; $('goalBand').style.color = '#9a9aa2'; chips.innerHTML = ''; $('goalDetailH').textContent = name + ' score'; addRow('', 'Not enough nutrition data on this product to score it.', ''); list.querySelector('.pts').textContent = '–'; return; }
-    ring.style.setProperty('--gc', g.band.color); $('goalNum').textContent = g.score; $('goalBand').textContent = g.band.name; $('goalBand').style.color = g.band.color;
+    if (!g) { $('goalNum').textContent = '–'; prog.style.strokeDashoffset = 263.9; $('goalBand').textContent = 'No nutrition data'; $('goalBand').style.color = tone('#9a9aa2').c; chips.innerHTML = ''; $('goalDetailH').textContent = name + ' score'; addRow('', 'Not enough nutrition data on this product to score it.', ''); list.querySelector('.pts').textContent = '–'; return; }
+    ring.style.setProperty('--gc', tone(g.band.color).c); $('goalNum').textContent = g.score; $('goalBand').textContent = g.band.name; $('goalBand').style.color = tone(g.band.color).c;
     prog.style.strokeDashoffset = 263.9; requestAnimationFrame(() => requestAnimationFrame(() => { prog.style.strokeDashoffset = 263.9 * (1 - g.score / 100); }));
     g.reasons.slice(0, 2).forEach(r => chip((r.pts > 0 ? '↑ ' : '↓ ') + r.label.split(' · ')[0], r.pts > 0 ? 'up' : 'down'));
     $('goalDetailH').textContent = name + ' score · per ' + g.srvTxt;
@@ -373,10 +375,10 @@
   const FOOD_GROUPS = [['salmon', 'sardines', 'tuna', 'swordfish', 'eggs', 'chicken', 'beef', 'yogurt'], ['blueberries', 'strawberries', 'raspberries', 'apple', 'banana', 'avocado'], ['broccoli', 'spinach', 'kale', 'cauliflower', 'brussels', 'sweetpotato', 'mushrooms', 'tomato', 'garlic', 'kimchi'], ['lentils', 'chickpeas', 'blackbeans', 'quinoa', 'oats', 'rice'], ['almonds', 'walnuts', 'chia', 'evoo', 'darkchoc']];
   let swapsJson = null, simSeq = 0;
   const loadSwapsJson = () => swapsJson || (swapsJson = fetch('lib/swaps.json?v=9.0').then(r => r.json()).catch(() => ({})));
-  function sbadge(s) { const [n, c] = bandOf(s); const b = document.createElement('span'); b.className = 'sbadge'; b.style.setProperty('--c', c); b.innerHTML = '<b></b><i></i>'; b.querySelector('b').textContent = s; b.querySelector('i').textContent = n; return b; }
+  function sbadge(s) { const [n, c] = bandOf(s), T = tone(c); const b = document.createElement('span'); b.className = 'sbadge'; b.style.setProperty('--c', T.c); b.style.setProperty('--s', T.s); b.innerHTML = '<b></b><i></i>'; b.querySelector('b').textContent = s; b.querySelector('i').textContent = n; return b; }
   function thumbEl(it) {
     const th = document.createElement('span'); th.className = 'th';
-    if (it.food) { th.textContent = it.emoji || '🥗'; th.style.background = '#1d1d20'; return th; }
+    if (it.food) { th.textContent = it.emoji || '🥗'; return th; }
     // no photo: a plain tile with the brand's first letter instead of a shopping cart
     const tile = () => { th.classList.add('tile'); th.textContent = ((it.brand || it.name || '?').trim()[0] || '?').toUpperCase(); };
     if (it.img) { const i = new Image(); i.loading = 'lazy'; i.alt = ''; i.referrerPolicy = 'no-referrer'; i.onerror = () => { i.remove(); tile(); }; i.src = it.img; th.appendChild(i); } else tile();
@@ -389,7 +391,7 @@
     const gv = goal === 'muscle' ? 'muscle' : goal === 'weight' ? 'weight' : 'longevity';
     // similar row
     const row = $('simRow'); row.innerHTML = '';
-    d.similar.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.className = 'scard press'; b.innerHTML = '<span class="nm"></span><span class="br"></span><span class="mchips"></span>'; const th = thumbEl(it); th.appendChild(sbadge(it.score)); if (it.macro != null) { const n = document.createElement('span'); n.className = 'nbadge-sm'; const [, c] = macroBandPair(it.macro); n.style.setProperty('--c', c); n.innerHTML = '<b></b> Macros'; n.querySelector('b').textContent = it.macro; th.appendChild(n); } b.prepend(th); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = it.brand || ''; (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip'))); b.addEventListener('click', () => { haptic(); openItem(it); }); row.appendChild(b); });
+    d.similar.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.className = 'scard press'; b.innerHTML = '<span class="nm"></span><span class="br"></span><span class="mchips"></span>'; const th = thumbEl(it); th.appendChild(sbadge(it.score)); if (it.macro != null) { const n = document.createElement('span'); n.className = 'nbadge-sm'; const [, c] = macroBandPair(it.macro); n.style.setProperty('--c', tone(c).c); n.innerHTML = '<b></b> Macros'; n.querySelector('b').textContent = it.macro; th.appendChild(n); } b.prepend(th); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = it.brand || ''; (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip'))); b.addEventListener('click', () => { haptic(); openItem(it); }); row.appendChild(b); });
     sm.hidden = !d.similar.length;
     // swaps
     const list = $('swapList'); list.innerHTML = ''; const swaps = XRaySimilar.partition(d.cur, d.pool, goal);
@@ -474,6 +476,39 @@
     const a = $('offLink'); a.classList.toggle('hidden', !!p._fromLabel); a.href = `https://world.openfoodfacts.org/product/${p.code}`;
   }
 
+
+  // ---------- v10: yes/no checklist (real ingredient + nutrition data only), tap a row to expand ----------
+  const ICK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const IX = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg>';
+  const IQ = '<svg viewBox="0 0 24 24"><path d="M12 6v8M12 18.5v.01" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg>';
+  function renderChecklist(p, result, sc) {
+    const ul = $('checkList'); ul.innerHTML = '';
+    let rows = [];
+    try { rows = XRayScore.checklist(p, result, sc); } catch (e) { console.warn('checklist', e); }
+    // your allergens (from the profile), using the same matcher as the allergy card
+    const prof = XRayProfile.get(), mine = (prof.allergies || []).length + (prof.customAllergies || []).length;
+    if (!mine) rows.push({ key: 'allergy', label: 'Your allergens', good: null, value: 'Set up', detail: 'Tell us what you are allergic to and we flag it on every scan.', action: 'Add allergies' });
+    else {
+      const al = XRayProfile.check(p, result).filter(x => x.kind === 'allergy');
+      const red = al.filter(x => x.level === 'red'), amb = al.filter(x => x.level === 'amber');
+      const short = t => t.replace(/^(Contains|May contain|Has) /i, '');
+      if (red.length) rows.push({ key: 'allergy', label: 'Your allergens', good: false, value: short(red[0].text).replace(/^\w/, c => c.toUpperCase()) + (red.length > 1 ? ' +' + (red.length - 1) : ''), detail: al.map(x => x.text).join(' · ') + '. We check the listed ingredients and allergen tags. Always read the label.', action: 'Edit' });
+      else if (amb.length) rows.push({ key: 'allergy', label: 'Your allergens', good: false, value: 'May contain', detail: amb.map(x => x.text).join(' · ') + ' (cross-contact warning on the label).', action: 'Edit' });
+      else rows.push({ key: 'allergy', label: 'Your allergens', good: true, value: 'None', detail: 'None of your allergens in the listed ingredients or allergen tags. We can miss things, so always read the label.', action: 'Edit' });
+    }
+    rows.forEach((r, i) => {
+      const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'ckrow'; b.setAttribute('aria-expanded', 'false');
+      const cls = r.good === true ? 'good' : r.good === false ? 'bad' : 'unk';
+      b.innerHTML = `<span class="cl"></span><span class="ckpill ${cls}"><i>${r.good === true ? ICK : r.good === false ? IX : IQ}</i><span></span></span><svg class="ckchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      b.querySelector('.cl').textContent = r.label; b.querySelector('.ckpill span').textContent = r.value;
+      const det = document.createElement('div'); det.className = 'ckdet'; det.hidden = true; det.id = 'ck-' + r.key; b.setAttribute('aria-controls', det.id);
+      det.textContent = r.detail + ' ';
+      if (r.action) { const a = document.createElement('button'); a.type = 'button'; a.className = 'link'; a.textContent = r.action; a.addEventListener('click', e => { e.stopPropagation(); openProfile(); }); det.appendChild(a); }
+      b.addEventListener('click', () => { haptic(); const on = det.hidden; det.hidden = !on; b.setAttribute('aria-expanded', on ? 'true' : 'false'); });
+      li.appendChild(b); li.appendChild(det); ul.appendChild(li);
+    });
+    $('checkCard').hidden = !rows.length;
+  }
   // ---------- personal alerts ----------
   function renderPersonal(p, result) {
     const card = $('personal'), prof = XRayProfile.get();
@@ -527,7 +562,7 @@
       draft[k].forEach(v => { const b = document.createElement('button'); b.type = 'button'; b.className = 'custom press'; b.innerHTML = '<span></span><b>✕</b>'; b.firstChild.textContent = v; b.onclick = () => { draft[k] = draft[k].filter(x => x !== v); renderCustoms(root); }; c.appendChild(b); });
     });
   }
-  function commitProfile() { if (!draft) draft = XRayProfile.get(); draft.done = true; XRayProfile.save(draft); updateAvatar(); if (current) { renderPersonal(current.p, current.result); renderGoal(); $('pregCard').hidden = !XRayProfile.wantsPregnancy() || XRayProfile.get().goal === 'pregnancy'; } }
+  function commitProfile() { if (!draft) draft = XRayProfile.get(); draft.done = true; XRayProfile.save(draft); updateAvatar(); if (current) { renderPersonal(current.p, current.result); renderChecklist(current.p, current.result, current.sc); renderGoal(); $('pregCard').hidden = !XRayProfile.wantsPregnancy() || XRayProfile.get().goal === 'pregnancy'; } }
   function updateAvatar() { const p = XRayProfile.get(); $('avDot').hidden = !(XRayProfile.hasFlags(p) || p.goals.length); }
   function startOnboarding(at) {
     draft = XRayProfile.get(); const ob = $('onboard'); ob.hidden = false; chipsInto(ob);
@@ -567,7 +602,7 @@
       const th = li.querySelector('.lthumb');
       if (x.emoji) th.textContent = x.emoji; else if (x.thumb) { const i = new Image(); i.src = x.thumb; i.alt = ''; i.onerror = () => { th.textContent = '🧾'; }; th.appendChild(i); } else th.textContent = '🧾';
       li.querySelector('.ltitle').textContent = x.name;
-      const sc = li.querySelector('.lsc'); sc.textContent = x.score; sc.style.color = x.color;
+      const sc = li.querySelector('.lsc'); sc.textContent = x.score; sc.style.color = tone(x.color).c;
       li.addEventListener('click', () => { haptic(); if (x.food) openFood(x.food); else if (x.label) { const r = XRay.estimate(x.label); if (r.ok) present(x.label, r, null); } else lookup(x.code); });
       ul.appendChild(li);
     });
@@ -580,7 +615,7 @@
     XRayFoods.search(q).forEach(f => {
       const sc = XRayScore.score(XRayFoods.toProduct(f), XRayFoods.composition(f));
       const b = document.createElement('button'); b.className = 'food press';
-      b.innerHTML = `<span class="em"></span><span class="fn"></span><span class="fs" style="background:${sc.band.color}">${sc.score}</span>`;
+      b.innerHTML = `<span class="em"></span><span class="fn"></span><span class="fs" style="--c:${tone(sc.band.color).c};--s:${tone(sc.band.color).s}">${sc.score}</span>`;
       b.querySelector('.em').textContent = f.emoji; b.querySelector('.fn').textContent = f.name;
       b.addEventListener('click', () => openFood(f.id)); g.appendChild(b);
     });
@@ -652,13 +687,13 @@
   }
 
   // ---------- share / save ----------
-  function fileName(kind) { const n = (current && (current.p.product_name || current.code) || 'product').toString().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return `xray-${n}-${kind}.png`; }
+  function fileName(kind) { const n = (current && (current.p.product_name || current.code) || 'product').toString().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return `xray-eats-${n}-${kind}.png`; }
   function blobOf(canvas) { return new Promise(res => canvas.toBlob(b => res(b), 'image/png')); }
   function storyCanvas() {
     const c = $('story');
     const goal = XRayProfile.get().goal, sc = current.sc; let goalPill = null;
-    if (goal === 'pregnancy') goalPill = { text: 'PREGNANCY LENS · ' + sc.pregLens.label.toUpperCase(), color: sc.pregLens.level === 'red' ? '#ff453a' : sc.pregLens.level === 'amber' ? '#ffb340' : '#30d158' };
-    else if ((goal === 'muscle' || goal === 'weight') && sc.goals && sc.goals[goal]) goalPill = { text: (goal === 'muscle' ? 'BUILD MUSCLE ' : 'LOSE WEIGHT ') + sc.goals[goal].score + ' · ' + sc.goals[goal].band.name.toUpperCase(), color: sc.goals[goal].band.color };
+    if (goal === 'pregnancy') goalPill = { text: 'Pregnancy lens · ' + sc.pregLens.label, color: sc.pregLens.level === 'red' ? '#ff453a' : sc.pregLens.level === 'amber' ? '#ffb340' : '#30d158' };
+    else if ((goal === 'muscle' || goal === 'weight') && sc.goals && sc.goals[goal]) goalPill = { text: (goal === 'muscle' ? 'Build muscle ' : 'Lose weight ') + sc.goals[goal].score + ' · ' + sc.goals[goal].band.name, color: sc.goals[goal].band.color };
     XRayRender.drawStory(c, Object.assign({}, current.opt, { goalPill, title: (current.opt.lib && current.opt.lib.name) || current.p.product_name, fact: verdictLine(current.p, current.result, current.sc), url: SITE.replace(/^https?:\/\//, '').replace(/\/$/, '') }));
     return c;
   }
@@ -676,7 +711,8 @@
   function shareText() {
     const c = current, name = ((c.opt && c.opt.lib && c.opt.lib.name) || c.p.product_name || 'This').trim();
     const v = verdictLine(c.p, c.result, c.sc).replace(/^./, ch => ch.toLowerCase());
-    return `${name}: ${v} Longevity score ${c.sc.score}/100. See what's in your food 👇`;
+    const m = c.sc.macros && c.sc.macros.ok ? `, Macros ${c.sc.macros.score}/100` : '';
+    return `${name}: ${v} Longevity ${c.sc.score}/100${m}. X-ray your own food on X-Ray Eats 👇`;
   }
   async function copyText(t) {
     try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
@@ -684,7 +720,7 @@
   }
   async function share() {
     if (!current) return; haptic(); XRayStats.track('share_tap');
-    const url = shareUrl(), text = shareText(), title = 'Ingredient X-Ray';
+    const url = shareUrl(), text = shareText(), title = 'X-Ray Eats';
     const blob = await blobOf(storyCanvas());
     const file = blob ? new File([blob], fileName('story'), { type: 'image/png' }) : null;
     // many apps drop `url` when files are attached, so the link also rides in the text
@@ -741,7 +777,7 @@
     const foods = XRayFoods.search(q).slice(0, 3);
     if (foods.length) {
       const h = document.createElement('div'); h.className = 'rsec'; h.textContent = 'WHOLE FOODS'; resEl.appendChild(h);
-      foods.forEach(f => { const sc = XRayScore.score(XRayFoods.toProduct(f), XRayFoods.composition(f)); resEl.appendChild(row(`<span class="em">${f.emoji}</span>`, f.name, 'Whole food', `<b class="rs" style="color:${sc.band.color}">${sc.score}</b>`, () => { endSearch(); openFood(f.id); })); });
+      foods.forEach(f => { const sc = XRayScore.score(XRayFoods.toProduct(f), XRayFoods.composition(f)); resEl.appendChild(row(`<span class="em">${f.emoji}</span>`, f.name, 'Whole food', `<b class="rs" style="color:${tone(sc.band.color).c}">${sc.score}</b>`, () => { endSearch(); openFood(f.id); })); });
     }
     const h2 = document.createElement('div'); h2.className = 'rsec'; h2.textContent = 'PRODUCTS'; resEl.appendChild(h2);
     if (state === 'loading') { const d = document.createElement('div'); d.className = 'rnote'; d.innerHTML = '<span class="spinner"></span>Searching…'; resEl.appendChild(d); }
@@ -795,15 +831,15 @@
         if (!el) {
           el = document.createElement('article'); el.className = 'cslide'; el.dataset.k = k;
           el.innerHTML = '<button type="button" class="cimg press"><img alt="" width="780" height="679" draggable="false"></button><div class="cfoot"><div class="cmeta"><span class="cname"></span><span class="cchips"></span></div><span class="cbadges"><span class="cbadge"><b></b><i>Longevity</i></span><span class="cbadge nbadge"><b></b><i>Macros</i></span></span></div>';
-          const im = el.querySelector('img'); im.dataset.src = `lib/hero-${k}.webp?v=6.1`; wireImg(im);
+          const im = el.querySelector('img'); im.dataset.src = `lib/hero-${k}.webp?v=10`; wireImg(im);
           el.querySelector('.cimg').setAttribute('aria-label', 'Open the ' + (e.name || k) + ' X-ray');
           el.querySelector('.cname').textContent = e.name || k;
           strip.appendChild(el);
         }
         const badges = el.querySelectorAll('.cbadge');
-        badges[0].style.setProperty('--c', bc); badges[0].querySelector('b').textContent = e.score != null ? e.score : ''; badges[0].querySelector('i').textContent = 'Longevity';
+        badges[0].style.setProperty('--c', tone(bc).c); badges[0].style.setProperty('--s', tone(bc).s); badges[0].querySelector('b').textContent = e.score != null ? e.score : ''; badges[0].querySelector('i').textContent = 'Longevity';
         const nb = badges[1];
-        if (e.macro != null) { const [, mc] = macroBandPair(e.macro); nb.hidden = false; nb.style.setProperty('--c', mc); nb.querySelector('b').textContent = e.macro; nb.querySelector('i').textContent = 'Macros'; }
+        if (e.macro != null) { const [, mc] = macroBandPair(e.macro); nb.hidden = false; nb.style.setProperty('--c', tone(mc).c); nb.style.setProperty('--s', tone(mc).s); nb.querySelector('b').textContent = e.macro; nb.querySelector('i').textContent = 'Macros'; }
         else nb.hidden = true;
         const ch = el.querySelector('.cchips'); ch.innerHTML = '';
         (e.mChips || []).slice(0, 3).forEach(c => { const x = document.createElement('span'); x.className = 'cchip ' + (c.kind || 'up'); x.textContent = c.label; ch.appendChild(x); });
@@ -815,7 +851,7 @@
       const list = $('popularList'); list.innerHTML = '';
       CAROUSEL.concat(Object.keys(lib).filter(k => !CAROUSEL.includes(k))).forEach(k => {
         const e = lib[k]; if (!e) return; const b = document.createElement('button'); b.className = 'pcard press'; b.type = 'button';
-        b.innerHTML = '<img loading="lazy" decoding="async" width="116" height="116" alt="" src="lib/t-' + k + '.webp?v=6.0"><span></span>';
+        b.innerHTML = '<img loading="lazy" decoding="async" width="116" height="116" alt="" src="lib/t-' + k + '.webp?v=10"><span></span>';
         b.querySelector('span').textContent = e.name || k; b.addEventListener('click', () => openLib(e)); list.appendChild(b);
       });
       $('popularGroup').hidden = false;
@@ -859,7 +895,6 @@
   $('generateBtn').addEventListener('click', generateFromLabel);
   $('fHeadline').addEventListener('input', () => { headlineTouched = true; });
   ['fName', 'fIngredients'].forEach(id => $(id).addEventListener('input', updateHeadline));
-  window.addEventListener('scroll', () => $('navTitle').classList.toggle('show', window.scrollY > 70), { passive: true });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); stopScan(); } });
 
   // ---------- v8: after-result cards (friend / setup / install), scan counter ----------
@@ -901,8 +936,8 @@
     haptic();
     if (installEvt) { installEvt.prompt(); try { const r = await installEvt.userChoice; if (r && r.outcome === 'accepted') { lsSet(IKEY, '1'); $('installCard').hidden = true; } } catch (e) {} installEvt = null; return; }
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const steps = ios ? ['Tap the <b>Share</b> button <span class="sh">⬆︎</span> at the bottom of Safari.', 'Scroll and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>. X-Ray now opens from your home screen.']
-      : ['Open the browser menu <b>⋮</b>.', 'Tap <b>Add to Home screen</b> or <b>Install app</b>.', 'Confirm. X-Ray now opens from your home screen.'];
+    const steps = ios ? ['Tap the <b>Share</b> button <span class="sh">⬆︎</span> at the bottom of Safari.', 'Scroll and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>. X-Ray Eats now opens from your home screen.']
+      : ['Open the browser menu <b>⋮</b>.', 'Tap <b>Add to Home screen</b> or <b>Install app</b>.', 'Confirm. X-Ray Eats now opens from your home screen.'];
     $('a2Steps').innerHTML = steps.map(x => '<li>' + x + '</li>').join('');
     openSheet('a2hsSheet');
   });

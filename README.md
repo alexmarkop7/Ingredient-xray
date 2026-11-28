@@ -1,6 +1,8 @@
-# Ingredient X-Ray
+# X-Ray Eats
 
-Scan any food and see what's in it by weight, with a 0–100 Longevity Score and a Macros score. It's a static site on GitHub Pages. Rubric: [SCORING.md](SCORING.md).
+Scan any food and see what's in it by weight, with a 0–100 Longevity Score and a Macros score. It's a static site on GitHub Pages. Rubric: [SCORING.md](SCORING.md). Under each result, a yes/no checklist (HFCS, seed oils, added sugar, sweeteners, dyes, ultra-processed, trans fat, emulsifiers, nitrites, your allergens) is built only from the listed ingredients and the nutrition label.
+
+The repo and URL keep the old name, Ingredient-xray.
 
 ## Links
 
@@ -17,3 +19,7 @@ To switch to GoatCounter or Plausible later, change `PROVIDER` at the top of `an
 ## Install
 
 `manifest.webmanifest`, `icons/` and `sw.js` make the app installable from the browser. The service worker fetches from the network first and falls back to its cache when offline. After the second scan, the app suggests adding it to the home screen.
+
+## Design
+
+Playful Round style: cream background, a big round yellow Scan button, two equal score bubbles. Type is [Fredoka](https://fonts.google.com/specimen/Fredoka) (SIL Open Font License), self-hosted as `fredoka.woff2` (Latin subset, weights 300–700). App icons, `favicon.*` and `icons/apple-touch-icon.png` come from `icons/icon.svg`. The header wordmark is `icons/lockup.svg`.

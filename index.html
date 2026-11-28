@@ -3,72 +3,77 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0c">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#FFF8EA">
+<meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="X-Ray">
-<title>Ingredient X-Ray · Longevity & Macros</title>
-<meta name="description" content="Scan any food. See what's really inside, plus a 0–100 Longevity Score and a Macros score.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="X-Ray Eats">
+<meta name="application-name" content="X-Ray Eats">
+<title>X-Ray Eats · See what's really in your food</title>
+<meta name="description" content="Scan any food. See what's really inside by weight, plus a 0–100 Longevity score and a Macros score.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Ingredient X-Ray">
+<meta property="og:site_name" content="X-Ray Eats">
 <meta property="og:url" content="https://alexmarkop7.github.io/Ingredient-xray/">
-<meta property="og:title" content="What's it really made of? · Ingredient X-Ray">
-<meta property="og:description" content="Scan any food. See what's inside by weight, plus a 0–100 Longevity Score and a Macros score. Free, no sign-up.">
-<meta property="og:image" content="https://alexmarkop7.github.io/Ingredient-xray/og/og.jpg">
+<meta property="og:title" content="What's it really made of? · X-Ray Eats">
+<meta property="og:description" content="Scan any food. See what's inside by weight, plus a 0–100 Longevity score and a Macros score. Free, no sign-up.">
+<meta property="og:image" content="https://alexmarkop7.github.io/Ingredient-xray/og/og.jpg?v=10">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Pringles next to a clear replica filled with its ingredients by weight. Longevity score 26.">
+<meta property="og:image:alt" content="X-Ray Eats: Pringles next to a clear replica filled with its ingredients by weight. Longevity score 26.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="What's it really made of? · Ingredient X-Ray">
-<meta name="twitter:description" content="Scan any food. See what's inside by weight, plus a 0–100 Longevity Score. Free, no sign-up.">
-<meta name="twitter:image" content="https://alexmarkop7.github.io/Ingredient-xray/og/og.jpg">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="favicon.svg?v=3" type="image/svg+xml">
-<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=9.0.0">
+<meta name="twitter:title" content="What's it really made of? · X-Ray Eats">
+<meta name="twitter:description" content="Scan any food. See what's inside by weight, plus a 0–100 Longevity score and a Macros score. Free, no sign-up.">
+<meta name="twitter:image" content="https://alexmarkop7.github.io/Ingredient-xray/og/og.jpg?v=10">
+<link rel="manifest" href="manifest.webmanifest?v=10">
+<link rel="icon" href="favicon.svg?v=10" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png?v=10" type="image/png" sizes="32x32">
+<link rel="alternate icon" href="favicon.ico?v=10" sizes="48x48">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=10">
+<link rel="preload" href="fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=10.0.0">
 </head>
 <body>
 <!-- HOME -->
 <main id="home" class="view active">
-  <div class="toprow">
-    <form class="search" id="searchForm" role="search" autocomplete="off">
+  <header class="toprow">
+    <a class="brand" href="./" aria-label="X-Ray Eats home"><img src="icons/lockup.svg?v=10" alt="X-Ray Eats" width="164" height="32"></a>
+    <button class="avatar press" id="profileOpen" aria-label="Your preferences"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.5c.9-4.2 4.2-6.5 8.2-6.5s7.3 2.3 8.2 6.5z"/></g></svg><span class="avdot" id="avDot" hidden></span></button>
+  </header>
+  <form class="search" id="searchForm" role="search" autocomplete="off">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></g></svg>
-      <input id="q" type="search" placeholder="Search a food or brand" enterkeyhint="search" aria-label="Search a food or brand" spellcheck="false">
+      <input id="q" type="search" placeholder="Search any food or brand" enterkeyhint="search" aria-label="Search a food or brand" spellcheck="false">
       <button type="button" class="qclear" id="qClear" aria-label="Clear search" hidden>✕</button>
     </form>
-    <button class="avatar press" id="profileOpen" aria-label="Your preferences"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.5c.9-4.2 4.2-6.5 8.2-6.5s7.3 2.3 8.2 6.5z"/></g></svg><span class="avdot" id="avDot" hidden></span></button>
-  </div>
   <div class="results" id="results" hidden></div>
   <div id="homeMain">
-    <h1 class="xhead">WHAT'S IT<br><em>REALLY</em> MADE OF?</h1>
-    <p class="xsub">SCAN IT. SEE THE SHARE BY WEIGHT.</p>
-    <div class="carousel" id="carousel" role="region" aria-roledescription="carousel" aria-label="Popular X-rays">
-      <div class="cstrip" id="cstrip" tabindex="0">
-        <article class="cslide" data-k="pringles">
-          <button type="button" class="cimg press" aria-label="Open the Pringles X-ray"><img src="lib/hero-pringles.webp?v=6.1" alt="Pringles next to a clear replica filled with its ingredients by weight" width="780" height="679" fetchpriority="high" draggable="false"></button>
-          <div class="cfoot"><div class="cmeta"><span class="cname">Pringles Original</span><span class="cchips"></span></div><span class="cbadges"><span class="cbadge" style="--c:#ff9f0a"><b>26</b><i>Longevity</i></span><span class="cbadge nbadge" style="--c:#ffd60a"><b>50</b><i>Macros</i></span></span></div>
-        </article>
-      </div>
-      <div class="cdots" id="cdots" aria-hidden="true"><i class="on"></i></div>
+    <div class="scanhero">
+      <button id="scanBtn" class="bigscan press" aria-label="Scan a barcode"><span class="dash" aria-hidden="true"></span><span class="halo" aria-hidden="true"></span><span class="disc"><svg viewBox="0 0 64 64" width="66" height="66" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20v-6a6 6 0 0 1 6-6h6M44 8h6a6 6 0 0 1 6 6v6M56 44v6a6 6 0 0 1-6 6h-6M20 56h-6a6 6 0 0 1-6-6v-6"/><path d="M21 22v20M28 22v20M35 22v20M42 22v20"/></g></svg><span class="st">Scan</span></span></button>
+      <p class="scanhint">Point at any barcode</p>
     </div>
-    <button id="scanBtn" class="scanbar press" aria-label="Scan a barcode">
-      <svg class="bc" viewBox="0 0 44 28" width="44" height="28" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="3" height="28"/><rect x="5" y="0" width="1.5" height="28"/><rect x="8.5" y="0" width="3" height="28"/><rect x="13.5" y="0" width="1.5" height="28"/><rect x="17" y="0" width="4" height="28"/><rect x="23" y="0" width="1.5" height="28"/><rect x="26.5" y="0" width="3" height="28"/><rect x="31.5" y="0" width="1.5" height="28"/><rect x="35" y="0" width="3" height="28"/><rect x="40" y="0" width="1.5" height="28"/><rect x="42.5" y="0" width="1.5" height="28"/></g></svg>
-      <span class="st">SCAN IT</span><span class="arr">→</span>
-    </button>
-    <p class="modehint">No barcode? Use one of these.</p>
     <div class="modes">
-      <button class="mode press" id="labelOpen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></g></svg><span>Photo of label</span></button>
+      <button class="mode press" id="labelOpen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></g></svg><span>Label photo</span></button>
       <button class="mode press" id="foodOpen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-4 0-7-3.2-7-7.5C5 9 8 7 10.5 7.8c1 .3 2 .3 3 0C16 7 19 9 19 13.5 19 17.8 16 21 12 21z"/><path d="M12 7.5C12 5 13.5 3.5 16 3"/></g></svg><span>Fresh foods</span></button>
-      <button class="mode press" id="typeOpen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16"/></g></svg><span>Type barcode</span></button>
+      <button class="mode press" id="typeOpen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16"/></g></svg><span>Type code</span></button>
     </div>
+    <section class="xrays">
+      <div class="rhead"><h2>Food X-rays</h2><span class="sub">Tap to open</span></div>
+      <div class="carousel" id="carousel" role="region" aria-roledescription="carousel" aria-label="Popular X-rays">
+        <div class="cstrip" id="cstrip" tabindex="0">
+          <article class="cslide" data-k="pringles">
+          <button type="button" class="cimg press" aria-label="Open the Pringles X-ray"><img src="lib/hero-pringles.webp?v=10" alt="Pringles next to a clear replica filled with its ingredients by weight" width="780" height="679" fetchpriority="high" draggable="false"></button>
+          <div class="cfoot"><div class="cmeta"><span class="cname">Pringles Original</span><span class="cchips"></span></div><span class="cbadges"><span class="cbadge" style="--c:#e46f0a;--s:#ffe2c7"><b>26</b><i>Longevity</i></span><span class="cbadge nbadge" style="--c:#c48a00;--s:#fff0b8"><b>50</b><i>Macros</i></span></span></div>
+        </article>
+        </div>
+        <div class="cdots" id="cdots" aria-hidden="true"><i class="on"></i></div>
+      </div>
+    </section>
     <section class="popular" id="popularGroup" hidden>
-      <div class="rhead"><span>ALL X-RAYS</span></div>
+      <div class="rhead"><h2>All X-rays</h2></div>
       <div class="pstrip" id="popularList"></div>
     </section>
     <section class="recent" id="recentGroup" hidden>
-      <div class="rhead"><span>MY FOODS</span><button class="link tiny" id="clearRecent">Clear</button></div>
+      <div class="rhead"><h2>My foods</h2><button class="link tiny" id="clearRecent">Clear</button></div>
       <ul class="rlist" id="recentList"></ul>
     </section>
     <footer class="foot"><button class="link tiny" id="howOpen">How we score</button></footer>
@@ -79,20 +84,16 @@
 <section id="result" class="view" aria-live="polite">
   <nav class="navbar material">
     <button class="navbtn press" id="backBtn" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <div class="navtitle" id="navTitle"></div>
-    <button class="navbtn press" id="shareTop" aria-label="Share"><svg viewBox="0 0 24 24" width="22" height="22"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></g></svg></button>
+    <div class="navtitle"><span id="navTitle"></span><small id="pBrand"></small></div>
+    <button class="navbtn press" id="shareTop" aria-label="Share"><svg viewBox="0 0 24 24" width="21" height="21"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></g></svg></button>
   </nav>
   <div class="rscroll">
-    <div class="prod">
-      <div class="thumb" id="thumb"></div>
-      <div class="prodtext"><div class="pname" id="pName"></div><div class="pbrand" id="pBrand"></div></div>
-    </div>
+    <div class="prod" hidden><div class="thumb" id="thumb"></div><div class="prodtext"><div class="pname" id="pName"></div></div></div>
+    <div class="herocard" id="heroCard"><canvas id="hero" width="1080" height="1000" aria-label="X-ray: the product next to a clear replica filled with its ingredients by weight"></canvas></div>
 
-    <p class="verdict" id="verdict"></p>
-
-    <div class="card scorecard" id="scoreCard">
+    <div class="scorecard" id="scoreCard">
       <div class="rings">
-        <div class="ringcol">
+        <div class="ringcol bubble" id="scoreCol">
           <div class="ringwrap">
             <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
               <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" id="rg0"/><stop offset="1" id="rg1"/></linearGradient></defs>
@@ -101,10 +102,10 @@
             </svg>
             <div class="ringnum"><span id="scoreNum">0</span></div>
           </div>
-          <div class="kicker">Longevity score</div>
+          <div class="kicker">Longevity</div>
           <div class="band" id="band"></div>
         </div>
-        <div class="ringcol" id="macroCol">
+        <div class="ringcol bubble" id="macroCol">
           <div class="ringwrap">
             <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
               <defs><linearGradient id="macroGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" id="mg0"/><stop offset="1" id="mg1"/></linearGradient></defs>
@@ -113,18 +114,27 @@
             </svg>
             <div class="ringnum"><span id="macroNum">–</span></div>
           </div>
-          <div class="kicker">Macros score</div>
+          <div class="kicker">Macros</div>
           <div class="band" id="macroBand"></div>
         </div>
       </div>
-      <div class="whybox">
-        <div class="kicker" id="whyH">Why</div>
-        <ul class="whylist" id="whyList"></ul>
-      </div>
       <div class="rchips mchips" id="macroChips"></div>
       <p class="macmiss" id="macroMiss" hidden>Macros data incomplete</p>
-      <div id="macroBlock">
-        <div class="macbar-head">
+    </div>
+
+    <p class="verdict" id="verdict"></p>
+    <div class="whybox">
+      <div class="kicker" id="whyH">Why</div>
+      <ul class="whylist" id="whyList"></ul>
+    </div>
+
+    <section class="card checkcard" id="checkCard" hidden>
+      <div class="chead"><h4>What's in it</h4><span class="fine">Tap a row for details</span></div>
+      <ul class="checklist" id="checkList"></ul>
+    </section>
+
+    <div class="card maccard" id="macroBlock">
+      <div class="macbar-head">
           <div class="macsplit" id="macSplit" aria-hidden="true"><i class="p"></i><i class="c"></i><i class="f"></i></div>
           <div class="macleg" id="macLeg"></div>
           <div class="mactog" role="tablist" aria-label="Macros basis">
@@ -134,7 +144,6 @@
         </div>
         <div class="macrow" id="macRow"></div>
         <p class="macnote" id="macNote"></p>
-      </div>
     </div>
 
     <button type="button" class="card bestswap press" id="bestSwap" hidden></button>
@@ -152,11 +161,11 @@
     </div>
 
     <div class="card nudge" id="installCard" hidden>
-      <div class="nt"><b>Keep X-Ray handy.</b> Add it to your home screen so it is ready in the store.</div>
+      <div class="nt"><b>Keep X-Ray Eats handy.</b> Add it to your home screen so it is ready in the store.</div>
       <div class="nrow2"><button class="btn primary press" id="installBtn">Show me how</button><button class="link small" id="installSkip">Not now</button></div>
     </div>
 
-    <div class="card xcard"><canvas id="poster" width="1080" height="1350"></canvas></div>
+    <div class="card xcard" id="posterCard" hidden><canvas id="poster" width="1080" height="1350"></canvas></div>
 
     <div class="card goalcard" id="goalCard" hidden>
       <div class="goalring" id="goalRing"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="track"/><circle cx="50" cy="50" r="42" class="prog" id="goalProg"/></svg><span id="goalNum"></span></div>
@@ -241,7 +250,7 @@
 
 <div class="sheet tall" id="foodSheet" hidden>
   <div class="grabber"></div>
-  <h2>Whole foods</h2>
+  <h2>Fresh foods</h2>
   <input id="foodSearch" class="search" type="search" placeholder="Search" autocomplete="off">
   <div class="foodgrid" id="foodGrid"></div>
 </div>
@@ -320,7 +329,8 @@
   <button class="skip press" id="obSkip">Skip</button>
   <div class="slides" id="slides">
     <section class="slide">
-      <img class="obhero" src="lib/hero-pringles.webp?v=6.1" alt="Pringles next to a clear replica filled with its ingredients by weight" width="780" height="679">
+      <img class="oblogo" src="icons/lockup.svg?v=10" alt="X-Ray Eats" width="185" height="36">
+      <img class="obhero" src="lib/hero-pringles.webp?v=10" alt="Pringles next to a clear replica filled with its ingredients by weight" width="780" height="679">
       <h1>See what's really inside.</h1>
       <ul class="obfeat"><li><span class="ti mint">🔍</span>Share by weight</li><li><span class="ti peach">💯</span>Longevity score</li><li><span class="ti lav">🛡️</span>Allergy flags</li></ul>
     </section>
@@ -338,7 +348,7 @@
       <div class="customs" data-customs="customSens"></div>
     </section>
     <section class="slide">
-      <h2>Your <em>main</em> goal</h2>
+      <h2>Your main goal</h2>
       <p class="fine goalnote">Longevity is always the big score. Pick a focus and you also get a smaller second score for it.</p>
       <div class="tglgrid goals" data-group="goal" role="radiogroup" aria-label="Main goal"></div>
       <p class="fine center">Change it anytime in settings. Saved on this device only.</p>
@@ -370,14 +380,14 @@
 <canvas id="story" width="1080" height="1920" hidden></canvas>
 
 <!-- zxing (barcode fallback) and tesseract (label reader) load on demand -->
-<script src="analytics.js?v=9.0.0"></script>
-<script src="estimator.js?v=9.0.0"></script>
-<script src="label.js?v=9.0.0"></script>
-<script src="score.js?v=9.0.0"></script>
-<script src="profile.js?v=9.0.0"></script>
-<script src="foods.js?v=9.0.0"></script>
-<script src="similar.js?v=9.0.0"></script>
-<script src="render.js?v=9.0.0"></script>
-<script src="app.js?v=9.0.0"></script>
+<script src="analytics.js?v=10.0.0"></script>
+<script src="estimator.js?v=10.0.0"></script>
+<script src="label.js?v=10.0.0"></script>
+<script src="score.js?v=10.0.0"></script>
+<script src="profile.js?v=10.0.0"></script>
+<script src="foods.js?v=10.0.0"></script>
+<script src="similar.js?v=10.0.0"></script>
+<script src="render.js?v=10.0.0"></script>
+<script src="app.js?v=10.0.0"></script>
 </body>
 </html>

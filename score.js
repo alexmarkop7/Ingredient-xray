@@ -368,6 +368,74 @@
     [/processed meat/i, 'Processed meat'], [/alcohol/i, 'Alcohol'], [/flavors/i, 'Flavorings'], [/sodium/i, 'Salty'], [/fiber/i, 'Fiber'], [/protein/i, 'Protein'], [/staple|longevity foods/i, 'Longevity food'],
     [/sometimes/i, 'Sometimes food'], [/organic/i, 'Organic'], [/clean/i, 'Clean label'], [/polyphenol/i, 'Polyphenols']];
   function chipOf(l) { for (const [re, c] of CHIPS) if (re.test(l)) return c; return l.split('·')[0].trim(); }
-  const api = { score, macros: buildMacros, macroBandOf };
+
+  // ---------- v10: yes/no checklist, built only from the listed ingredients, additive codes and the nutrition label ----------
+  const CK_DYES = /\b(fd ?& ?c |fd and c )?(red|yellow|blue|green|citrus red|orange b)( no\.?| #)? ?(40|3|5|6|1|2)\b( lake)?|allura red|tartrazine|sunset yellow|brilliant blue|erythrosine?|indigo ?carmine|indigotine|fast green|titanium dioxide|artificial colou?rs?|artificial colou?ring/;
+  const CK_DYE_E = /^e1(02|04|10|22|23|24|27|29|31|32|33|42|43|51|55|71)$/;
+  const CK_SWEET = /aspartame|sucralose|acesulfame|saccharin|neotame|advantame|cyclamate/;
+  const CK_SWEET_E = /^e9(50|51|52|54|55|61|62|69)$/;
+  const CK_EMUL = /carboxymethyl ?cellulose|cellulose gum|polysorbate|carrageenan|mono-? ?(and|&) ?di-? ?glycerides|monoglycerides|diglycerides|\bdatem\b|stearoyl (-2-)?lactylate|lecithin|\bpgpr\b|polyglycerol|sorbitan/;
+  const CK_EMUL_E = /^e(322|407a?|433|435|436|466|471|472[a-f]?|475|476|481|482|491|492)$/;
+  const CK_NITR = /(^|[^o])nitr[ia]te/;
+  const CK_NITR_E = /^e2(49|50|51|52)$/;
+  const CK_PHO = /partially[- ]hydrogenated/;
+  const E_NAMES = { e102: 'Tartrazine (Yellow 5)', e110: 'Sunset Yellow (Yellow 6)', e129: 'Allura Red (Red 40)', e133: 'Brilliant Blue (Blue 1)', e132: 'Indigo carmine (Blue 2)', e127: 'Erythrosine (Red 3)', e171: 'Titanium dioxide', e950: 'Acesulfame K', e951: 'Aspartame', e955: 'Sucralose', e954: 'Saccharin', e961: 'Neotame', e322: 'Lecithin', e407: 'Carrageenan', e433: 'Polysorbate 80', e466: 'Cellulose gum', e471: 'Mono- & diglycerides', e472e: 'DATEM', e481: 'Sodium stearoyl lactylate', e476: 'PGPR', e250: 'Sodium nitrite', e251: 'Sodium nitrate', e252: 'Potassium nitrate', e249: 'Potassium nitrite' };
+  function checklist(product, est, sc) {
+    sc = sc || score(product, est);
+    const ingRaw = String(product.ingredients_text_en || product.ingredients_text || '');
+    const ing = norm(ingRaw).replace(/\s+/g, ' ');
+    const codes = (product.additives_tags || []).map(t => String(t).replace(/^\w\w:/, '').toLowerCase());
+    const n = product.nutriments || {}, num = k => (n[k] != null && n[k] !== '' && isFinite(+n[k])) ? +n[k] : null;
+    const m = sc.macros || {}, srvKnown = !!m.srvKnown, srv = m.srv || 100, unit = m.unit || 'g';
+    const whole = !!(product._whole || (est && est.whole));
+    const fmt = g => g >= 10 ? String(Math.round(g)) : g >= 1 ? String(Math.round(g * 10) / 10).replace(/\.0$/, '') : g > 0 ? String(Math.round(g * 10) / 10 || '<0.1') : '0';
+    const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+    // every ingredient segment that matches, e.g. "soybean oil" from "...potatoes, soybean oil, salt"
+    const hits = (re, max) => {
+      const out = [], g = new RegExp(re.source, 'g'); let mm;
+      while ((mm = g.exec(ing)) && out.length < (max || 4)) {
+        const i = mm.index + (mm[1] && /^[^a-z0-9]$/.test(mm[1]) ? 1 : 0);
+        const a = Math.max(ing.lastIndexOf(',', i), ing.lastIndexOf('(', i), ing.lastIndexOf(':', i), ing.lastIndexOf(';', i), ing.lastIndexOf('[', i)) + 1;
+        let b = ing.slice(i).search(/[,()\[\];.]/); b = b < 0 ? ing.length : i + b;
+        let sg = ing.slice(a, b).replace(/and\/or|\*/g, ' ').replace(/\s+/g, ' ').replace(/^[^a-z0-9]+/, '').replace(/^((contains|and|or|less than \d+% of|\d+% or less of|of each of the following)\s+)+/, '').replace(/^[^a-z0-9]+/, '').replace(/\s+(and|or)$/, '').trim();
+        if (!sg || sg.length > 40) sg = mm[0].trim();
+        sg = cap(sg.replace(/\s*&\s*/g, ' and ').replace(/\s+-\s*/g, '- ').replace(/\s+/g, ' '));
+        if (!out.some(x => x.toLowerCase() === sg.toLowerCase())) out.push(sg);
+        if (g.lastIndex === mm.index) g.lastIndex++;
+      }
+      return out;
+    };
+    const codeHits = re => codes.filter(c => re.test(c)).map(c => E_NAMES[c] || c.toUpperCase());
+    const list = a => a.slice(0, 4).join(', ');
+    const ROW = (key, label, good, value, detail) => ({ key, label, good, value, detail });
+    const rows = [];
+    const yesNo = (key, label, found, yesText, noText) => rows.push(found.length ? ROW(key, label, false, 'Yes', yesText(list(found))) : ROW(key, label, true, 'No', whole ? 'A whole food. Nothing added.' : noText));
+    const noneListed = 'None in the listed ingredients.';
+    yesNo('hfcs', 'High fructose corn syrup', hits(HFCS), l => `Listed: ${l}.`, noneListed);
+    yesNo('seed', 'Seed oils', hits(SEED_OIL), l => `Listed: ${l}. Refined seed oils are on the avoid list of longevity diets like Blueprint. Mainstream bodies like the AHA are more favorable.`, 'No soybean, canola, corn, sunflower, cottonseed or other refined vegetable oils listed.');
+    // added sugar: grams only when the label gives them
+    const a100 = whole ? 0 : num('added-sugars_100g'), sugIng = whole ? [] : hits(ADDED_SUGAR).filter(x => !/sugar alcohol|no added sugar|sugar free|maltodextrin|^dextrin/i.test(x));
+    if (a100 != null) {
+      const g = srvKnown ? a100 * srv / 100 : a100, per = srvKnown ? `per serving (${Math.round(srv)} ${unit})` : `per 100 ${unit}`;
+      rows.push(ROW('sugar', 'Added sugar', g < 5, fmt(g) + ' g', whole ? 'A whole food. Nothing added.' : `${fmt(g)} g of added sugar ${per}, from the nutrition label.${sugIng.length ? (g > 0 ? ' Listed as: ' : ' Only a trace of ') + list(sugIng) + (g > 0 ? '.' : ' is listed.') : ''} The AHA suggests no more than 25 g a day for women and 36 g for men.`));
+    } else if (sugIng.length) rows.push(ROW('sugar', 'Added sugar', false, 'Yes', `Listed: ${list(sugIng)}. This label doesn't give added-sugar grams, so we don't guess the amount.`));
+    else rows.push(ROW('sugar', 'Added sugar', true, 'None', 'No sugars or syrups in the listed ingredients.'));
+    yesNo('sweet', 'Artificial sweeteners', hits(CK_SWEET).concat(codeHits(CK_SWEET_E)).filter((x, i, a) => a.indexOf(x) === i), l => `Listed: ${l}. The WHO advises against relying on non-sugar sweeteners for weight control (2023).`, 'No aspartame, sucralose, acesulfame K, saccharin or similar listed.');
+    yesNo('dyes', 'Artificial dyes', hits(CK_DYES).concat(codeHits(CK_DYE_E)).filter((x, i, a) => a.indexOf(x) === i), l => `Listed: ${l}.`, 'No synthetic food dyes (Red 40, Yellow 5, Blue 1 and so on) listed.');
+    // ultra-processed (NOVA 4): Open Food Facts value when present, else the same estimate the Longevity score uses
+    const nova = whole ? 1 : sc.nova, fromOFF = !!(+product.nova_group) && !sc.novaGuessed;
+    rows.push(nova === 4 ? ROW('upf', 'Ultra-processed', false, 'Yes', `NOVA 4${fromOFF ? ' in Open Food Facts' : ', estimated from the ingredients'}: made mostly from industrial ingredients and additives. Heavy ultra-processed food intake is linked to higher mortality (BMJ 2024 umbrella review).`)
+      : ROW('upf', 'Ultra-processed', true, 'No', whole ? 'A whole food (NOVA 1).' : `NOVA ${nova}${fromOFF ? ' in Open Food Facts' : ', estimated from the ingredients'}: ${String(sc.novaLabel || '').toLowerCase() || 'not ultra-processed'}.`));
+    // trans fat
+    const pho = hits(CK_PHO), t100 = whole ? null : num('trans-fat_100g');
+    if (pho.length) rows.push(ROW('trans', 'Trans fat', false, 'Yes', `Listed: ${list(pho)}. Partially hydrogenated oil is the main source of artificial trans fat (FDA).`));
+    else if (t100 != null && t100 > 0.05) { const g = srvKnown ? t100 * srv / 100 : t100; rows.push(ROW('trans', 'Trans fat', g < 0.1, fmt(g) + ' g', `${fmt(g)} g of trans fat ${srvKnown ? 'per serving' : 'per 100 ' + unit}, from the nutrition label. No partially hydrogenated oil is listed, ${/\b(milk|cream|butter|cheese|whey|beef|pork|lamb|chicken|meat)\b/.test(ing) ? 'so it is likely the natural trans fat found in meat and dairy' : 'so it likely forms when the oils are refined or heated'}.`)); }
+    else if (t100 != null) rows.push(ROW('trans', 'Trans fat', true, '0 g', '0 g on the nutrition label and no partially hydrogenated oil listed. US labels may round under 0.5 g down to 0.'));
+    else rows.push(ROW('trans', 'Trans fat', true, 'No', whole ? 'A whole food. Nothing added.' : 'No partially hydrogenated oil listed. This label has no trans fat value.'));
+    yesNo('emul', 'Emulsifiers', hits(CK_EMUL).concat(codeHits(CK_EMUL_E)).filter((x, i, a) => a.indexOf(x) === i), l => `Listed: ${l}. Some emulsifiers (CMC, polysorbate 80) changed gut bacteria in mouse studies and a small human trial (Chassaing 2015, 2022). Lecithin is the mildest.`, 'No lecithin, mono- and diglycerides, polysorbates, carrageenan or cellulose gum listed.');
+    yesNo('nitr', 'Nitrites / nitrates', hits(CK_NITR).concat(codeHits(CK_NITR_E)).filter((x, i, a) => a.indexOf(x) === i), l => `Listed: ${l}. Processed meat with nitrites is classed as a Group 1 carcinogen (IARC).`, 'No sodium nitrite or nitrate listed.');
+    return rows;
+  }
+  const api = { score, macros: buildMacros, macroBandOf, checklist };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.XRayScore = api;
 })(typeof self !== 'undefined' ? self : this);
