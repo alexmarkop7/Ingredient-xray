@@ -36,21 +36,23 @@
     ['tuna', 'Albacore tuna', '🐟', 69.3, 23.6, 5.0, 1.3, 0, 0, 0, 0.1, 'staple fish', 'fish'],
     ['swordfish', 'Swordfish', '🐟', 75.6, 19.7, 4.0, 1.1, 0, 0, 0, 0.23, 'whole fish', 'fish'],
     ['rice', 'White rice (cooked)', '🍚', 68.4, 2.7, 0.3, 0.08, 28.2, 0.4, 0.1, 0, 'limit grain', 'refined grain'],
+    ['chicken', 'Chicken breast', '🍗', 74.9, 22.5, 2.6, 0.6, 0, 0, 0, 0.13, 'whole meat', 'lean poultry'],
     ['beef', 'Beef steak', '🥩', 64.0, 20.0, 15.0, 6.0, 0, 0, 0, 0.15, 'limit meat', 'red meat'],
   ];
+  const SERV = { yogurt: 170, salmon: 140, eggs: 150, chicken: 120, almonds: 28, oats: 40, blueberries: 150, beef: 115, swordfish: 140, sardines: 90, tuna: 100, lentils: 150, chickpeas: 150, blackbeans: 150, quinoa: 150, rice: 150, chia: 28, walnuts: 28, evoo: 14, avocado: 100, kimchi: 60, tofu: 100 };
   const COLORS = { water: 'rgba(140,200,255,0.40)', protein: '#e9a98b', fat: '#e8c547', fiber: '#6fae4a', sugars: '#f6e7b0', starch: '#d9c79a', minerals: '#a8a8b3' };
   const FOODS = RAW.map(r => {
     const [id, name, emoji, water, protein, fat, sat, carbs, fiber, sugars, salt, flags, tag] = r;
     const kcal = Math.round(protein * 4 + fat * 9 + (carbs - fiber) * 4 + fiber * 2);
     return {
-      id, name, emoji, tag, water, staple: /staple/.test(flags), fruit: /whole fruit/.test(flags), limit: /limit/.test(flags),
+      id, name, emoji, tag, water, serving: SERV[id] || 100, staple: /staple/.test(flags), fruit: /whole fruit/.test(flags), limit: /limit/.test(flags),
       nutriments: { 'energy-kcal_100g': kcal, fat_100g: fat, 'saturated-fat_100g': sat, carbohydrates_100g: carbs, sugars_100g: sugars, 'added-sugars_100g': 0, fiber_100g: fiber, proteins_100g: protein, salt_100g: salt, sodium_100g: salt / 2.5 },
     };
   });
   function toProduct(f) {
     return {
       code: 'food:' + f.id, product_name: f.name, ingredients_text: f.name, nutriments: f.nutriments, nova_group: 1,
-      categories_tags: ['en:whole-foods'], _whole: true, _staple: f.staple, _fruit: f.fruit, _limit: f.limit, _emoji: f.emoji, _food: f,
+      categories_tags: ['en:whole-foods'], _whole: true, _staple: f.staple, _fruit: f.fruit, _limit: f.limit, _emoji: f.emoji, _food: f, _serving: f.serving,
     };
   }
   // composition "layers" for the bottle: water / carbs / fiber / protein / fat / minerals

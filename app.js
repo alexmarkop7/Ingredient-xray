@@ -107,7 +107,7 @@
   }
 
   // ---------- lookup ----------
-  const OFF_FIELDS = 'code,product_name,product_name_en,generic_name,brands,quantity,product_quantity,categories_tags,packaging_tags,packaging,lang,lc,image_front_url,image_url,image_front_small_url,ingredients,ingredients_text,ingredients_text_en,nutriments,nutrition_data_per,ingredients_n,states_tags,nova_group,additives_tags,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags';
+  const OFF_FIELDS = 'code,product_name,product_name_en,generic_name,brands,quantity,product_quantity,categories_tags,compared_to_category,packaging_tags,packaging,lang,lc,image_front_url,image_url,image_front_small_url,ingredients,ingredients_text,ingredients_text_en,nutriments,nutrition_data_per,ingredients_n,states_tags,nova_group,additives_tags,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags';
   let proxyOK = null; const cache = new Map();
   async function fetchProduct(code) {
     if (cache.has(code)) return cache.get(code);
@@ -199,7 +199,8 @@
     const pg = $('preg'); pg.innerHTML = '';
     sc.pregnancy.forEach(f => { const li = document.createElement('li'); li.innerHTML = `<span class="dot ${f.level}"></span><span><span class="t"></span>${f.src ? '<span class="src"></span>' : ''}</span>`; li.querySelector('.t').textContent = f.text; if (f.src) li.querySelector('.src').textContent = '· ' + f.src; pg.appendChild(li); });
     renderPersonal(p, result);
-    $('pregCard').hidden = !XRayProfile.wantsPregnancy();
+    renderGoal();
+    $('pregCard').hidden = !XRayProfile.wantsPregnancy() || XRayProfile.get().goal === 'pregnancy';
     $('details').open = false;
     showDetails(p, result);
     setStatus(''); show('result');
@@ -207,6 +208,99 @@
     requestAnimationFrame(() => requestAnimationFrame(() => { prog.style.transition = ''; prog.style.strokeDashoffset = 590.6 * (1 - sc.score / 100); }));
     countUp($('scoreNum'), sc.score); haptic(20);
     saveRecent(p, sc, img);
+    loadSimilar();
+  }
+  // goal score (smaller, under the big longevity ring)
+  function renderGoal(goal) {
+    const card = $('goalCard'), det = $('goalDetail'); goal = goal || XRayProfile.get().goal; renderSwaps(goal);
+    if (!current || !current.sc || goal === 'longevity') { card.hidden = true; det.hidden = true; return; }
+    const sc = current.sc, ring = $('goalRing'), prog = $('goalProg'); card.hidden = false; det.hidden = false;
+    const chips = $('goalChips'); chips.innerHTML = ''; const list = $('goalReasons'); list.innerHTML = '';
+    const chip = (txt, cls) => { const c = document.createElement('span'); c.className = 'rchip ' + cls; c.textContent = txt; chips.appendChild(c); };
+    const addRow = (pts, label, detail, cls) => { const li = document.createElement('li'); li.innerHTML = `<span class="pts ${cls || (pts > 0 ? 'up' : 'down')}"></span><div><div class="rlabel"></div><div class="rdetail"></div></div>`; li.querySelector('.pts').textContent = pts === '' ? '•' : (pts > 0 ? '+' : '') + pts; li.querySelector('.rlabel').textContent = label; li.querySelector('.rdetail').textContent = detail || ''; list.appendChild(li); };
+    if (goal === 'pregnancy') {
+      const L = sc.pregLens, col = L.level === 'red' ? '#ff453a' : L.level === 'amber' ? '#ffb340' : '#30d158';
+      ring.classList.add('emoji'); $('goalNum').textContent = L.level === 'red' ? '⛔' : L.level === 'amber' ? '⚠️' : '✅'; prog.style.strokeDashoffset = 0; ring.style.setProperty('--gc', col);
+      $('goalKicker').textContent = 'Pregnancy lens'; $('goalBand').textContent = L.label; $('goalBand').style.color = col;
+      L.flags.slice(0, 3).forEach(f => chip(f.short, f.level === 'red' ? 'down' : 'amb')); L.credits.slice(0, 4).forEach(f => chip('+ ' + f.short, 'cr'));
+      if (!L.flags.length && !L.credits.length) chip('No flags found', 'up');
+      $('goalDetailH').textContent = 'Pregnancy lens · general info';
+      L.flags.forEach(f => addRow('', f.text + (f.src ? ' · ' + f.src : ''), '', f.level === 'red' ? 'down' : 'down'));
+      L.credits.forEach(f => addRow('+', f.text, '', 'up'));
+      if (!L.flags.length && !L.credits.length) addRow('', 'No common pregnancy flags found', 'Not medical advice. Check with your provider.');
+      list.querySelectorAll('.pts').forEach(p => { if (p.textContent === '•') p.textContent = '!'; });
+      return;
+    }
+    ring.classList.remove('emoji');
+    const g = sc.goals && sc.goals[goal], name = goal === 'muscle' ? 'Build muscle' : 'Lose weight';
+    $('goalKicker').textContent = name + ' score';
+    if (!g) { $('goalNum').textContent = '–'; prog.style.strokeDashoffset = 263.9; $('goalBand').textContent = 'No nutrition data'; $('goalBand').style.color = '#9a9aa2'; chips.innerHTML = ''; $('goalDetailH').textContent = name + ' score'; addRow('', 'Not enough nutrition data on this product to score it.', ''); list.querySelector('.pts').textContent = '–'; return; }
+    ring.style.setProperty('--gc', g.band.color); $('goalNum').textContent = g.score; $('goalBand').textContent = g.band.name; $('goalBand').style.color = g.band.color;
+    prog.style.strokeDashoffset = 263.9; requestAnimationFrame(() => requestAnimationFrame(() => { prog.style.strokeDashoffset = 263.9 * (1 - g.score / 100); }));
+    g.reasons.slice(0, 2).forEach(r => chip((r.pts > 0 ? '↑ ' : '↓ ') + r.label.split(' · ')[0], r.pts > 0 ? 'up' : 'down'));
+    $('goalDetailH').textContent = name + ' score · per ' + g.srvTxt;
+    g.reasons.forEach(r => addRow(r.pts, r.label, r.detail));
+  }
+
+  // ---------- similar products + healthier swaps ----------
+  const FOOD_GROUPS = [['salmon', 'sardines', 'tuna', 'swordfish', 'eggs', 'chicken', 'beef', 'yogurt'], ['blueberries', 'strawberries', 'raspberries', 'apple', 'banana', 'avocado'], ['broccoli', 'spinach', 'kale', 'cauliflower', 'brussels', 'sweetpotato', 'mushrooms', 'tomato', 'garlic', 'kimchi'], ['lentils', 'chickpeas', 'blackbeans', 'quinoa', 'oats', 'rice'], ['almonds', 'walnuts', 'chia', 'evoo', 'darkchoc']];
+  let swapsJson = null, simSeq = 0;
+  const loadSwapsJson = () => swapsJson || (swapsJson = fetch('lib/swaps.json?v=6.2').then(r => r.json()).catch(() => ({})));
+  function sbadge(s) { const [n, c] = bandOf(s); const b = document.createElement('span'); b.className = 'sbadge'; b.style.setProperty('--c', c); b.innerHTML = '<b></b><i></i>'; b.querySelector('b').textContent = s; b.querySelector('i').textContent = n; return b; }
+  function thumbEl(it) {
+    const th = document.createElement('span'); th.className = 'th';
+    if (it.food) { th.textContent = it.emoji || '🥗'; th.style.background = '#1d1d20'; return th; }
+    if (it.img) { const i = new Image(); i.loading = 'lazy'; i.alt = ''; i.referrerPolicy = 'no-referrer'; i.onerror = () => { i.remove(); th.textContent = '🛒'; th.style.background = '#1d1d20'; }; i.src = it.img; th.appendChild(i); } else { th.textContent = '🛒'; th.style.background = '#1d1d20'; }
+    return th;
+  }
+  const openItem = it => { if (it.food) openFood(it.food); else lookup(it.code); };
+  function renderSwaps(goal) {
+    const d = current && current.simData, sw = $('swapCard'), sm = $('simCard');
+    if (!d) return; goal = goal || XRayProfile.get().goal;
+    const gv = goal === 'muscle' ? 'muscle' : goal === 'weight' ? 'weight' : 'longevity';
+    // similar row
+    const row = $('simRow'); row.innerHTML = '';
+    d.similar.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.className = 'scard press'; b.innerHTML = '<span class="nm"></span><span class="br"></span>'; const th = thumbEl(it); th.appendChild(sbadge(it.score)); b.prepend(th); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = it.brand || ''; b.addEventListener('click', () => { haptic(); openItem(it); }); row.appendChild(b); });
+    sm.hidden = !d.similar.length;
+    // swaps
+    const list = $('swapList'); list.innerHTML = ''; const swaps = XRaySimilar.partition(d.cur, d.pool, goal);
+    $('swapH').textContent = goal === 'muscle' ? 'Better for building muscle' : goal === 'weight' ? 'Better for losing weight' : goal === 'pregnancy' ? 'Pregnancy-friendlier swaps' : 'Healthier swaps';
+    $('swapSub').textContent = goal === 'longevity' ? 'Higher score, same category' : 'Scored for your goal';
+    swaps.forEach(it => {
+      const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'swap press';
+      b.innerHTML = '<span class="tx"><span class="nm"></span><span class="br"></span><span class="why"></span></span><span class="sc"><span class="dl"></span><span class="gs"></span></span>';
+      b.prepend(thumbEl(it)); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = [it.brand, it.qty].filter(Boolean).join(' · '); b.querySelector('.why').textContent = it.why;
+      const sc = b.querySelector('.sc'); sc.prepend(sbadge(it.score)); b.querySelector('.dl').textContent = '+' + it.delta + (gv === 'longevity' || goal === 'pregnancy' ? '' : ' ' + (gv === 'muscle' ? 'muscle' : 'weight'));
+      if (gv !== 'longevity' && it[gv] != null) b.querySelector('.gs').textContent = (gv === 'muscle' ? '💪 ' : '⚖️ ') + it[gv];
+      b.addEventListener('click', () => { haptic(); openItem(it); }); li.appendChild(b); list.appendChild(li);
+    });
+    let note = sw.querySelector('.simnote'); if (note) note.remove();
+    if (!swaps.length && current.sc && current.sc.score >= 70 && d.ready) { const p = document.createElement('p'); p.className = 'simnote'; p.textContent = 'Already near the top of its category. Nothing meaningfully better to suggest.'; sw.appendChild(p); sw.hidden = false; $('swapSub').textContent = ''; }
+    else sw.hidden = !swaps.length;
+    let src = sw.querySelector('.simsrc'); if (!src && (swaps.length || d.similar.length)) { src = document.createElement('p'); src.className = 'simsrc'; src.textContent = d.src; sw.appendChild(src); } else if (src) src.textContent = d.src;
+  }
+  async function loadSimilar() {
+    const my = ++simSeq, cur = current; $('swapCard').hidden = true; $('simCard').hidden = true; if (!cur) return;
+    try {
+      const p = cur.p, curM = XRaySimilar.metrics(p, cur.sc); let data = null;
+      if (p._whole) {
+        const grp = FOOD_GROUPS.find(g => g.includes(p._food.id)) || [];
+        const items = grp.filter(id => id !== p._food.id).map(id => { const f = XRayFoods.FOODS.find(x => x.id === id), fp = XRayFoods.toProduct(f); const m = XRaySimilar.metrics(fp, XRayScore.score(fp, XRayFoods.composition(f))); m.food = id; m.emoji = f.emoji; m.name = f.name; m.brand = 'Whole food'; m.qty = ''; return m; });
+        data = { cur: curM, similar: items.slice(0, 6), pool: items, ready: true, src: 'Typical composition · USDA FoodData Central' };
+      } else {
+        const lib = cur.opt && cur.opt.lib; const sj = lib ? await loadSwapsJson() : null; const ent = sj && sj[lib.key];
+        if (ent) {
+          const items = ent.items.map(x => Object.assign({}, x));
+          data = { cur: curM, similar: items.filter(x => x.kind === 'sim').slice(0, 6), pool: items.filter(x => x.kind === 'swap'), ready: true, src: 'Real Open Food Facts products · scored with the same rubric · hand-checked list' };
+        } else {
+          $('simCard').hidden = false; $('simRow').innerHTML = '<p class="simload">Finding similar products…</p>';
+          const r = await XRaySimilar.build(p, curM, XRayProfile.get().goal, { XRay, XRayScore });
+          data = { cur: curM, similar: r.similar, pool: r.pool || [], ready: true, src: 'Real Open Food Facts products in the same category · scored with the same rubric' };
+        }
+      }
+      if (my !== simSeq || current !== cur) return;
+      cur.simData = data; renderSwaps();
+    } catch (e) { if (my === simSeq) { $('simCard').hidden = true; $('swapCard').hidden = true; } }
   }
   function shade(hex) { const n = parseInt(hex.slice(1), 16); const f = c => Math.max(0, Math.min(255, Math.round(c * 0.78))); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(f).map(v => v.toString(16).padStart(2, '0')).join(''); }
   function countUp(el, to) {
@@ -259,8 +353,19 @@
   // ---------- onboarding & profile ----------
   function chipsInto(root) {
     root.querySelectorAll('[data-group]').forEach(g => {
-      const grp = g.dataset.group, src = grp === 'allergies' ? XRayProfile.ALLERGENS : grp === 'sens' ? XRayProfile.SENS : XRayProfile.GOALS;
+      const grp = g.dataset.group, src = grp === 'allergies' ? XRayProfile.ALLERGENS : grp === 'sens' ? XRayProfile.SENS : grp === 'goal' ? XRayProfile.FOCUS : XRayProfile.GOALS;
       g.innerHTML = '';
+      if (grp === 'goal') {
+        src.forEach(o => {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'tgl press'; b.dataset.id = o.id; b.setAttribute('role', 'radio');
+          b.innerHTML = '<span class="e"></span><span class="tx"><span class="l"></span><span class="d"></span></span><span class="chk"></span>';
+          b.querySelector('.e').textContent = o.emoji; b.querySelector('.l').textContent = o.label + (o.id === 'longevity' ? ' (default)' : ''); b.querySelector('.d').textContent = o.desc;
+          const on = (draft.goal || 'longevity') === o.id; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on);
+          b.addEventListener('click', () => { haptic(); draft.goal = o.id; draft.goals = o.id === 'pregnancy' ? ['pregnancy'] : []; document.querySelectorAll('[data-group="goal"] .tgl').forEach(x => { const v = x.dataset.id === o.id; x.setAttribute('aria-pressed', v); x.setAttribute('aria-checked', v); }); renderGoal(draft.goal); });
+          g.appendChild(b);
+        });
+        return;
+      }
       src.forEach(o => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'tgl press';
         b.innerHTML = '<span class="e"></span><span class="l"></span>'; b.querySelector('.e').textContent = o.emoji; b.querySelector('.l').textContent = o.label;
@@ -280,7 +385,7 @@
       draft[k].forEach(v => { const b = document.createElement('button'); b.type = 'button'; b.className = 'custom press'; b.innerHTML = '<span></span><b>✕</b>'; b.firstChild.textContent = v; b.onclick = () => { draft[k] = draft[k].filter(x => x !== v); renderCustoms(root); }; c.appendChild(b); });
     });
   }
-  function commitProfile() { if (!draft) draft = XRayProfile.get(); draft.done = true; XRayProfile.save(draft); updateAvatar(); if (current) { renderPersonal(current.p, current.result); $('pregCard').hidden = !XRayProfile.wantsPregnancy(); } }
+  function commitProfile() { if (!draft) draft = XRayProfile.get(); draft.done = true; XRayProfile.save(draft); updateAvatar(); if (current) { renderPersonal(current.p, current.result); renderGoal(); $('pregCard').hidden = !XRayProfile.wantsPregnancy() || XRayProfile.get().goal === 'pregnancy'; } }
   function updateAvatar() { const p = XRayProfile.get(); $('avDot').hidden = !(XRayProfile.hasFlags(p) || p.goals.length); }
   function startOnboarding() {
     draft = XRayProfile.get(); const ob = $('onboard'); ob.hidden = false; chipsInto(ob);
@@ -409,7 +514,10 @@
   function blobOf(canvas) { return new Promise(res => canvas.toBlob(b => res(b), 'image/png')); }
   function storyCanvas() {
     const c = $('story');
-    XRayRender.drawStory(c, Object.assign({}, current.opt, { title: current.p.product_name, url: location.host ? location.host + location.pathname.replace(/index\.html$/, '') : '' }));
+    const goal = XRayProfile.get().goal, sc = current.sc; let goalPill = null;
+    if (goal === 'pregnancy') goalPill = { text: 'PREGNANCY LENS · ' + sc.pregLens.label.toUpperCase(), color: sc.pregLens.level === 'red' ? '#ff453a' : sc.pregLens.level === 'amber' ? '#ffb340' : '#30d158' };
+    else if ((goal === 'muscle' || goal === 'weight') && sc.goals && sc.goals[goal]) goalPill = { text: (goal === 'muscle' ? 'BUILD MUSCLE ' : 'LOSE WEIGHT ') + sc.goals[goal].score + ' · ' + sc.goals[goal].band.name.toUpperCase(), color: sc.goals[goal].band.color };
+    XRayRender.drawStory(c, Object.assign({}, current.opt, { goalPill,  title: current.p.product_name, url: location.host ? location.host + location.pathname.replace(/index\.html$/, '') : '' }));
     return c;
   }
   async function download(blob, name) { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); }
@@ -497,31 +605,62 @@
 
   // ---------- wiring ----------
   $('scanBtn').addEventListener('click', startScan);
-  // ---------- library hero + popular strip ----------
-  (function libHome() {
-    const hero = $('heroScan'), imgs = [...hero.querySelectorAll('img')], dots = [...hero.querySelectorAll('.herodots i')];
-    let idx = 0, lib = null;
+  // ---------- home carousel (v5 photoreal library) + all-X-rays strip ----------
+  const CAROUSEL = ['pringles', 'yogurt', 'doritos', 'salmon', 'bbq', 'blueberries', 'coke', 'eggs', 'nutella', 'oats', 'redbull', 'almonds', 'oreo', 'ranch'];
+  function bandOf(s) { return s >= 80 ? ['Thrive', '#30d158'] : s >= 60 ? ['Good', '#a3d930'] : s >= 40 ? ['Okay', '#ffd60a'] : s >= 20 ? ['Limit', '#ff9f0a'] : ['Avoid', '#ff453a']; }
+  function openLib(e) { if (e.codes && e.codes[0]) lookup(e.codes[0]); else if (e.foods && e.foods[0]) openFood(e.foods[0]); }
+  (function homeCarousel() {
+    const strip = $('cstrip'), dotsEl = $('cdots'); let lib = null, touched = false;
+    const slides = () => [...strip.querySelectorAll('.cslide')];
+    const idxNow = () => { const s = slides(); if (!s.length) return 0; const x = strip.scrollLeft + 1; let best = 0, bd = 1e9; s.forEach((el, i) => { const d = Math.abs(el.offsetLeft - 20 - strip.scrollLeft); if (d < bd) { bd = d; best = i; } }); return best; };
+    const syncDots = () => { const i = idxNow(); [...dotsEl.children].forEach((d, j) => d.classList.toggle('on', j === i)); loadNear(i); };
+    function loadNear(i) { const s = slides(); [i, i + 1, i + 2].forEach(n => { const m = s[n] && s[n].querySelector('img'); if (m && m.dataset.src) { m.src = m.dataset.src; delete m.dataset.src; } }); }
+    const goTo = i => { const s = slides()[i]; if (s) strip.scrollTo({ left: Math.max(0, s.offsetLeft - 20), behavior: 'smooth' }); };
+    function wireImg(img) { const ok = () => img.classList.add('ld'); if (img.complete && img.naturalWidth) ok(); else img.addEventListener('load', ok, { once: true }); }
+    wireImg(strip.querySelector('img'));
     XRayRender.loadLib().then(j => {
       lib = j || {};
-      const keys = Object.keys(lib); if (!keys.length) return;
-      const list = $('popularList');
-      keys.forEach(k => {
-        const e = lib[k], b = document.createElement('button');
-        b.className = 'pcard press'; b.type = 'button';
-        b.innerHTML = '<img loading="lazy" decoding="async" width="116" height="116" alt="" src="lib/t-' + k + '.webp?v=5.0.' + (e.v || 1) + '"><span></span>';
-        b.querySelector('span').textContent = e.name || k;
-        b.addEventListener('click', () => lookup(e.codes[0]));
-        list.appendChild(b);
+      CAROUSEL.forEach(k => {
+        const e = lib[k]; if (!e) return;
+        let el = strip.querySelector(`.cslide[data-k="${k}"]`);
+        const [bn, bc] = bandOf(e.score != null ? e.score : 0);
+        if (!el) {
+          el = document.createElement('article'); el.className = 'cslide'; el.dataset.k = k;
+          el.innerHTML = '<button type="button" class="cimg press"><img alt="" width="780" height="679" draggable="false"></button><div class="cfoot"><span class="cname"></span><span class="cbadge"><b></b><i></i></span></div>';
+          const im = el.querySelector('img'); im.dataset.src = `lib/hero-${k}.webp?v=6.1`; wireImg(im);
+          el.querySelector('.cimg').setAttribute('aria-label', 'Open the ' + (e.name || k) + ' X-ray');
+          el.querySelector('.cname').textContent = e.name || k;
+          strip.appendChild(el);
+        }
+        const bd = el.querySelector('.cbadge'); bd.style.setProperty('--c', bc); bd.querySelector('b').textContent = e.score != null ? e.score : ''; bd.querySelector('i').textContent = bn;
+        el.querySelector('.cimg').onclick = () => { if (strip._moved) return; openLib(e); };
+      });
+      dotsEl.innerHTML = ''; slides().forEach((s, i) => { const d = document.createElement('i'); d.addEventListener('click', () => { touched = true; goTo(i); }); dotsEl.appendChild(d); });
+      syncDots();
+      // the rest of the library, in the all-X-rays strip
+      const list = $('popularList'); list.innerHTML = '';
+      CAROUSEL.concat(Object.keys(lib).filter(k => !CAROUSEL.includes(k))).forEach(k => {
+        const e = lib[k]; if (!e) return; const b = document.createElement('button'); b.className = 'pcard press'; b.type = 'button';
+        b.innerHTML = '<img loading="lazy" decoding="async" width="116" height="116" alt="" src="lib/t-' + k + '.webp?v=6.0"><span></span>';
+        b.querySelector('span').textContent = e.name || k; b.addEventListener('click', () => openLib(e)); list.appendChild(b);
       });
       $('popularGroup').hidden = false;
+      // a subtle peek of the next card, once, if the user hasn't touched it
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => {
+        if (touched || strip.scrollLeft > 4 || document.hidden || $('homeMain').offsetParent === null) return;
+        strip.scrollTo({ left: 64, behavior: 'smooth' }); setTimeout(() => { if (!touched && strip.scrollLeft < 100) strip.scrollTo({ left: 0, behavior: 'smooth' }); }, 1000);
+      }, 2400);
     });
-    const show = i => { imgs.forEach((m, j) => m.classList.toggle('on', j === i)); dots.forEach((d, j) => d.classList.toggle('on', j === i)); idx = i; };
-    const preload = i => { const m = imgs[i]; if (m && m.dataset.src) { m.src = m.dataset.src; delete m.dataset.src; } };
-    if (imgs.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setTimeout(() => preload(1), 1800);
-      setInterval(() => { if (document.hidden || $('homeMain').offsetParent === null) return; const n = (idx + 1) % imgs.length; preload(n); preload((n + 1) % imgs.length); const m = imgs[n]; if (m.complete && m.naturalWidth) show(n); else m.onload = () => show(n); }, 4200);
-    }
-    hero.addEventListener('click', () => { const k = imgs[idx].dataset.k; if (lib && lib[k]) lookup(lib[k].codes[0]); else startScan(); });
+    let st = 0; strip.addEventListener('scroll', () => { if (!st) st = requestAnimationFrame(() => { st = 0; syncDots(); }); }, { passive: true });
+    ['touchstart', 'wheel', 'keydown'].forEach(ev => strip.addEventListener(ev, () => { touched = true; }, { passive: true }));
+    // mouse drag-to-scroll (touch and trackpads scroll natively)
+    let down = null;
+    strip.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button !== 0) return; touched = true; down = { x: e.clientX, l: strip.scrollLeft, id: e.pointerId }; strip._moved = false; });
+    strip.addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x; if (!strip._moved && Math.abs(dx) > 6) { strip._moved = true; strip.classList.add('drag'); try { strip.setPointerCapture(down.id); } catch (_) {} } if (strip._moved) strip.scrollLeft = down.l - dx; });
+    const endDrag = () => { if (!down) return; const moved = strip._moved; down = null; if (moved) { strip.classList.remove('drag'); goTo(idxNow()); setTimeout(() => { strip._moved = false; }, 60); } };
+    strip.addEventListener('pointerup', endDrag); strip.addEventListener('pointercancel', endDrag);
+    strip.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { goTo(Math.min(slides().length - 1, idxNow() + 1)); e.preventDefault(); } else if (e.key === 'ArrowLeft') { goTo(Math.max(0, idxNow() - 1)); e.preventDefault(); } });
+    $('carousel').addEventListener('click', e => { if (!lib && e.target.closest('.cimg')) lookup('038000138416'); });
   })();
   $('stopBtn').addEventListener('click', stopScan);
   $('scanType').addEventListener('click', () => { stopScan(); openSheet('typeSheet'); setTimeout(() => $('codeInput').focus(), 300); });

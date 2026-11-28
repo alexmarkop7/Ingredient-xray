@@ -30,12 +30,23 @@
     { id: 'weight', label: 'Weight', emoji: '⚖️' },
     { id: 'gut', label: 'Gut health', emoji: '🦠' },
   ];
+  // Main focus: Longevity is always the big score; the focus adds a smaller second score (or the pregnancy lens).
+  const FOCUS = [
+    { id: 'longevity', label: 'Longevity', emoji: '🧬', desc: 'The main 0–100 score. Default.' },
+    { id: 'muscle', label: 'Build muscle', emoji: '💪', desc: 'Protein per serving and per 100 kcal' },
+    { id: 'weight', label: 'Lose weight', emoji: '⚖️', desc: 'Fiber + protein per calorie, low energy density' },
+    { id: 'pregnancy', label: 'Pregnancy', emoji: '🤰', desc: 'Safety flags plus folate, iron, choline, DHA' },
+  ];
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } }
-  function save(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
-  function empty() { return { allergies: [], sens: [], goals: [], customAllergies: [], customSens: [], done: false }; }
-  function get() { return Object.assign(empty(), load() || {}); }
+  function save(p) { p.goals = p.goal === 'pregnancy' ? ['pregnancy'] : [];  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
+  function empty() { return { allergies: [], sens: [], goals: [], goal: 'longevity', customAllergies: [], customSens: [], done: false }; }
+  function get() {
+    const p = Object.assign(empty(), load() || {});
+    if (!FOCUS.some(f => f.id === p.goal)) p.goal = (p.goals || []).includes('pregnancy') ? 'pregnancy' : (p.goals || []).includes('weight') ? 'weight' : 'longevity';
+    return p;
+  }
   function hasFlags(p) { p = p || get(); return !!(p.allergies.length || p.sens.length || p.customAllergies.length || p.customSens.length); }
-  function wantsPregnancy(p) { p = p || get(); return p.goals.includes('pregnancy') || !p.done || (!p.goals.length); }
+  function wantsPregnancy(p) { p = p || get(); return p.goal === 'pregnancy' || p.goals.includes('pregnancy') || !p.done; }
 
   function check(product, est) {
     const p = get(), out = [];
@@ -67,5 +78,5 @@
     out.sort((a, b) => (a.level === 'red' ? 0 : 1) - (b.level === 'red' ? 0 : 1));
     return out;
   }
-  root.XRayProfile = { ALLERGENS, SENS, GOALS, get, save, empty, hasFlags, wantsPregnancy, check, KEY };
+  root.XRayProfile = { ALLERGENS, SENS, GOALS, FOCUS, get, save, empty, hasFlags, wantsPregnancy, check, KEY };
 })(typeof self !== 'undefined' ? self : this);

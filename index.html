@@ -14,7 +14,7 @@
 <meta property="og:description" content="Scan any food. See what's really inside, and get a 0–100 Longevity Score.">
 <link rel="icon" href="favicon.svg?v=3" type="image/svg+xml">
 <link rel="apple-touch-icon" href="favicon.svg?v=3">
-<link rel="stylesheet" href="styles.css?v=5.0.0">
+<link rel="stylesheet" href="styles.css?v=6.0.0">
 </head>
 <body>
 <!-- HOME -->
@@ -31,7 +31,15 @@
   <div id="homeMain">
     <h1 class="xhead">WHAT'S IT<br><em>REALLY</em> MADE OF?</h1>
     <p class="xsub">SCAN IT. SEE THE SHARE BY WEIGHT.</p>
-    <button class="hero press" id="heroScan" aria-label="See this X-ray"><img class="on" src="lib/hero-pringles.webp?v=5.0" data-k="pringles" alt="Pringles next to a clear replica filled with its ingredients by weight" width="780" height="679" fetchpriority="high"><img data-src="lib/hero-bbq.webp?v=5.0" data-k="bbq" alt="" width="780" height="679"><img data-src="lib/hero-ranch.webp?v=5.0" data-k="ranch" alt="" width="780" height="679"><img data-src="lib/hero-coke.webp?v=5.0" data-k="coke" alt="" width="780" height="679"><span class="herodots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span></button>
+    <div class="carousel" id="carousel" role="region" aria-roledescription="carousel" aria-label="Popular X-rays">
+      <div class="cstrip" id="cstrip" tabindex="0">
+        <article class="cslide" data-k="pringles">
+          <button type="button" class="cimg press" aria-label="Open the Pringles X-ray"><img src="lib/hero-pringles.webp?v=6.1" alt="Pringles next to a clear replica filled with its ingredients by weight" width="780" height="679" fetchpriority="high" draggable="false"></button>
+          <div class="cfoot"><span class="cname">Pringles Original</span><span class="cbadge" style="--c:#ff9f0a"><b>26</b><i>Limit</i></span></div>
+        </article>
+      </div>
+      <div class="cdots" id="cdots" aria-hidden="true"><i class="on"></i></div>
+    </div>
     <button id="scanBtn" class="scanbar press" aria-label="Scan a barcode">
       <svg class="bc" viewBox="0 0 44 28" width="44" height="28" aria-hidden="true"><g fill="currentColor"><rect x="0" y="0" width="3" height="28"/><rect x="5" y="0" width="1.5" height="28"/><rect x="8.5" y="0" width="3" height="28"/><rect x="13.5" y="0" width="1.5" height="28"/><rect x="17" y="0" width="4" height="28"/><rect x="23" y="0" width="1.5" height="28"/><rect x="26.5" y="0" width="3" height="28"/><rect x="31.5" y="0" width="1.5" height="28"/><rect x="35" y="0" width="3" height="28"/><rect x="40" y="0" width="1.5" height="28"/><rect x="42.5" y="0" width="1.5" height="28"/></g></svg>
       <span class="st">SCAN IT</span><span class="arr">→</span>
@@ -42,7 +50,7 @@
       <button class="mode press" id="typeOpen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16"/></g></svg>Code</button>
     </div>
     <section class="popular" id="popularGroup" hidden>
-      <div class="rhead"><span>POPULAR X-RAYS</span></div>
+      <div class="rhead"><span>ALL X-RAYS</span></div>
       <div class="pstrip" id="popularList"></div>
     </section>
     <section class="recent" id="recentGroup" hidden>
@@ -84,6 +92,15 @@
       </div>
     </div>
 
+    <div class="card goalcard" id="goalCard" hidden>
+      <div class="goalring" id="goalRing"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="track"/><circle cx="50" cy="50" r="42" class="prog" id="goalProg"/></svg><span id="goalNum"></span></div>
+      <div class="goalmeta">
+        <div class="kicker" id="goalKicker"></div>
+        <div class="goalband" id="goalBand"></div>
+        <div class="rchips" id="goalChips"></div>
+      </div>
+    </div>
+
     <div class="card personal" id="personal" hidden>
       <div class="alerts" id="pAlerts"></div>
       <div class="arow"><span class="fine">Always check the label</span><button class="link small" id="editPrefs">Edit</button></div>
@@ -94,10 +111,23 @@
       <button class="btn secondary press" id="saveBtn">Save</button>
     </div>
 
+    <section class="card simcard" id="swapCard" hidden>
+      <div class="simhead"><h4 id="swapH">Healthier swaps</h4><span class="fine" id="swapSub"></span></div>
+      <ul class="swaps" id="swapList"></ul>
+    </section>
+    <section class="card simcard" id="simCard" hidden>
+      <div class="simhead"><h4>Similar products</h4><span class="fine">Same category</span></div>
+      <div class="simrow" id="simRow"></div>
+    </section>
+
     <details class="card details" id="details">
       <summary>Details</summary>
-      <h4>Score</h4>
+      <h4>Longevity score</h4>
       <ul class="reasons" id="reasons"></ul>
+      <div id="goalDetail" hidden>
+        <h4 id="goalDetailH"></h4>
+        <ul class="reasons" id="goalReasons"></ul>
+      </div>
       <div id="pregCard">
         <h4>Pregnancy-minded <span class="tag">general info</span></h4>
         <ul class="preg" id="preg"></ul>
@@ -226,9 +256,10 @@
       <div class="customs" data-customs="customSens"></div>
     </section>
     <section class="slide">
-      <h2>Your goals</h2>
-      <div class="tglgrid goals" data-group="goals"></div>
-      <p class="fine center">Saved on this device only</p>
+      <h2>Your <em>main</em> goal</h2>
+      <p class="fine goalnote">Longevity is always the big score. Pick a focus and you also get a smaller second score for it.</p>
+      <div class="tglgrid goals" data-group="goal" role="radiogroup" aria-label="Main goal"></div>
+      <p class="fine center">Change it anytime in settings. Saved on this device only.</p>
     </section>
   </div>
   <div class="obfoot">
@@ -240,6 +271,8 @@
 <div class="sheet tall" id="profileSheet" hidden>
   <div class="grabber"></div>
   <h2>You</h2>
+  <h3>Main goal</h3>
+  <div class="tglgrid goals" data-group="goal" role="radiogroup" aria-label="Main goal"></div>
   <h3>Allergies</h3>
   <div class="tglgrid" data-group="allergies"></div>
   <form class="addrow" data-custom="customAllergies"><input placeholder="Other" aria-label="Add another allergy"><button class="btn secondary press" type="submit">Add</button></form>
@@ -248,8 +281,6 @@
   <div class="tglgrid" data-group="sens"></div>
   <form class="addrow" data-custom="customSens"><input placeholder="Other" aria-label="Add another sensitivity"><button class="btn secondary press" type="submit">Add</button></form>
   <div class="customs" data-customs="customSens"></div>
-  <h3>Goals</h3>
-  <div class="tglgrid goals" data-group="goals"></div>
   <button class="btn primary press block" id="profileDone">Done</button>
 </div>
 
@@ -258,12 +289,13 @@
 
 <script src="zxing-browser.min.js"></script>
 <script src="tesseract.min.js"></script>
-<script src="estimator.js?v=5.0.0"></script>
-<script src="label.js?v=5.0.0"></script>
-<script src="score.js?v=5.0.0"></script>
-<script src="profile.js?v=5.0.0"></script>
-<script src="foods.js?v=5.0.0"></script>
-<script src="render.js?v=5.0.0"></script>
-<script src="app.js?v=5.0.0"></script>
+<script src="estimator.js?v=6.0.0"></script>
+<script src="label.js?v=6.0.0"></script>
+<script src="score.js?v=6.0.0"></script>
+<script src="profile.js?v=6.0.0"></script>
+<script src="foods.js?v=6.0.0"></script>
+<script src="similar.js?v=6.0.0"></script>
+<script src="render.js?v=6.0.0"></script>
+<script src="app.js?v=6.0.0"></script>
 </body>
 </html>

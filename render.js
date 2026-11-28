@@ -90,14 +90,14 @@
   const normCode = c => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
   function loadLib() {
     if (!libP) libP = fetch('lib/lib.json' + LIBV).then(r => r.json()).then(j => {
-      LIB = j; LIBIDX = {}; Object.keys(j).forEach(k => { j[k].key = k; (j[k].codes || []).forEach(c => { LIBIDX[normCode(c)] = j[k]; }); }); return j;
+      LIB = j; LIBIDX = {}; Object.keys(j).forEach(k => { j[k].key = k; (j[k].codes || []).forEach(c => { LIBIDX[normCode(c)] = j[k]; }); (j[k].foods || []).forEach(f => { LIBIDX['food:' + f] = j[k]; }); }); return j;
     }).catch(() => (LIB = {}, LIBIDX = {}, {}));
     return libP;
   }
-  async function libFor(code) { await loadLib(); return (code && LIBIDX[normCode(code)]) || null; }
+  async function libFor(code) { await loadLib(); if (/^food:/.test(code || '')) return LIBIDX[code] || null; return (code && LIBIDX[normCode(code)]) || null; }
   const libSrc = e => 'lib/' + e.key + '.webp' + LIBV + '.' + (e.v || 1);
   async function prepare(opt) {
-    if (opt.lib === undefined) opt.lib = (opt.product && !opt.product._whole && !opt.product._fromLabel) ? await libFor(opt.product.code) : null;
+    if (opt.lib === undefined) opt.lib = (opt.product && !opt.product._fromLabel) ? await libFor(opt.product.code) : null;
     if (opt.lib) { const im = await loadImg(libSrc(opt.lib)); if (im) return; opt.lib = null; }
     if (!shellsP) shellsP = fetch(TEX + 'shells.json' + TV).then(r => r.json()).then(j => (SHELLS = j)).catch(() => (SHELLS = {}));
     await shellsP;
@@ -498,6 +498,11 @@
     ctx.font = `52px ${ANTON}`; ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillText('/100', 74 + nw, 420);
     ctx.font = `92px ${ANTON}`; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'right'; ctx.fillText(sc.band.name.toUpperCase(), SW - 70, 330);
     ctx.font = `800 28px ${SANS}`; ctx.fillStyle = '#8d8d94'; if ('letterSpacing' in ctx) ctx.letterSpacing = '3px'; ctx.fillText('LONGEVITY SCORE', SW - 70, 386); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    if (opt.goalPill) {
+      ctx.font = `800 30px ${SANS}`; ctx.textAlign = 'center'; const gw = ctx.measureText(opt.goalPill.text).width + 60;
+      ctx.save(); ctx.translate(70 + gw / 2, 196); ctx.transform(1, 0, -0.18, 1, 0, 0); ctx.fillStyle = opt.goalPill.color; ctx.fillRect(-gw / 2, -29, gw, 58); ctx.restore();
+      ctx.fillStyle = '#0a0a0b'; ctx.fillText(opt.goalPill.text, 70 + gw / 2, 207); ctx.textAlign = 'left';
+    }
     // render
     const top = 470, pw = 960, ph = pw * 1240 / 1080;
     ctx.save(); roundRect(ctx, (SW - pw) / 2, top, pw, ph, 30); ctx.clip(); ctx.drawImage(pc, 0, 0, 1080, 1240, (SW - pw) / 2, top, pw, ph); ctx.restore();

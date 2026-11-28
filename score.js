@@ -25,8 +25,19 @@
   const ALBACORE = /albacore|white tuna/;
   const RAW = /unpasteuri[sz]ed|raw milk|lait cru|\bsushi\b|raw fish|sashimi/;
   const DELI = /hot dog|frankfurter|deli|lunch meat|luncheon|salami|bologna|pepperoni|prosciutto|ham\b|sausage/;
-  const FOLATE = /spinach|kale|lentil|chickpea|black bean|beans?\b|asparagus|broccoli|avocado|folic acid|leafy|edamame/;
+  const FOLATE = /\b(spinach|kale|lentils?|chickpeas?|black beans?|(kidney|pinto|navy|white|green|fava|lima) beans?|beans\b|asparagus|broccoli|avocado|folic acid|leafy|edamame)/;
   const OMEGA3_SAFE = /salmon|sardine|anchov|trout|herring|atlantic mackerel|pollock|shrimp/;
+
+  const SOFT_CHEESE = /\b(brie|camembert|feta|queso fresco|queso blanco|blue cheese|roquefort|gorgonzola|stilton|chevre|goat cheese|panela|fresh mozzarella)\b/;
+  const PASTEURIZED = /pasteuri[sz]ed/;
+  const SPROUTS = /\b(alfalfa|mung|clover|radish|bean) sprouts?\b|\braw sprouts?\b/;
+  const LIVER = /\b(liver|pate|liverwurst|braunschweiger|cod liver)\b/;
+  const ANIMAL = /\b(egg|eggs|albumen|milk|whey|casein|caseinate|yogh?urt|cheese|cottage|skyr|kefir|chicken|turkey|beef|pork|lamb|steak|ham|bacon|fish|salmon|tuna|sardine|trout|cod|tilapia|shrimp|swordfish|mackerel|herring|anchov|pollock|haddock|halibut|jerky)\b/;
+  const SOY_COMPLETE = /\b(soy|soya|soybean|tofu|tempeh|edamame|quinoa)\b/;
+  const PLANT_PROT = /\b(pea protein|lentil|chickpea|beans?|peanut|almond|walnut|oat|hemp|seitan|wheat protein|nuts?)\b/;
+  const IRON_SRC = /\b(beef|lamb|liver|lentil|chickpea|beans?|spinach|kale|tofu|sardine|clam|oyster|ferrous|reduced iron|iron\b|fortified)\b/;
+  const CHOLINE_SRC = /\b(eggs?|beef|salmon|chicken|turkey|cod|shrimp|soy|milk|yogh?urt|broccoli|peanut)\b/;
+  const DHA_SRC = /\b(salmon|sardine|anchov|trout|herring|atlantic mackerel|mackerel|dha|algal|algae oil)\b/;
 
   function classify(product, est) {
     const tags = (product.categories_tags || []).join(' ');
@@ -50,6 +61,14 @@
     const nIng = C.items.length;
     if (product._whole) nova = 1;
     if (!nova) { novaGuessed = true; nova = upfMarkers ? 4 : nIng <= 1 ? 1 : nIng <= 4 ? 3 : 3; }
+    // Plain / flavored waters: OFF marks "natural flavors" as NOVA 4, but a zero-calorie water with only water, carbonation, minerals and natural flavor is not the formulation the penalty targets
+    let waterNote = false;
+    const ingTxt = norm(product.ingredients_text_en || product.ingredients_text || '');
+    if (nova === 4 && C.beverage && !product._whole && ingTxt) {
+      const kc = num('energy-kcal_100g'), su = num('sugars_100g');
+      const left = ingTxt.replace(/\b(carbonated|sparkling|natural|mineral|spring|purified|filtered|alkaline|ionized|still)\b|\bwater\b|\bnatural (flavou?rs?|essences?|fruit flavou?rs?)\b|\b(essence|flavou?rs?|citric acid|sodium|magnesium|calcium|potassium|bicarbonate|minerals?|carbon dioxide|electrolytes|and|with|added)\b|[\s,.;:()\-]+/g, '');
+      if (!left && (kc == null || kc <= 2) && (su == null || su <= 0.5) && additives.every(a => /^(e290|e330|e331|e296)$/.test(a))) { nova = /flavou?r|essence/.test(ingTxt) ? 3 : 1; waterNote = true; }
+    }
     const isEVOO = /extra[- ]virgin olive oil/.test(C.txt) && nIng <= 2;
     let base = { 1: 72, 2: 55, 3: 50, 4: 35 }[nova] || 50;
     if (isEVOO) base = 72;
@@ -133,11 +152,88 @@
     if (anyIng(OMEGA3_SAFE) && !anyIng(HIGH_MERCURY)) fl('green', 'Low-mercury omega-3 fish (cook fully)', 'ACOG');
     if (!preg.length) fl('green', 'No common pregnancy flags found', '');
 
+    // ---- more pregnancy flags + nutrient credits (general info) ----
+    if (SOFT_CHEESE.test(C.txt) && !PASTEURIZED.test(C.txt) && !anyIng(RAW)) fl('amber', 'Soft cheese: only if pasteurized', 'ACOG', 'Soft cheese');
+    if (SPROUTS.test(C.txt)) fl('red', 'Raw sprouts: avoid unless cooked until steaming', 'FDA / ACOG', 'Raw sprouts');
+    if (LIVER.test(C.txt)) fl('amber', 'Liver / pâté: very high in vitamin A, so limit it', 'ACOG', 'Liver / vitamin A');
+    if (anyIng(/guarana|energy drink/) || /energy-drinks/.test(C.tags)) { const i = preg.findIndex(f => /caffeine/i.test(f.text)); if (i >= 0) preg[i] = { level: 'amber', text: 'High caffeine (energy drink): keep total under 200 mg/day', src: 'ACOG', short: 'High caffeine' }; }
+    const nm = product._whole ? norm(product.product_name) : C.txt;
+    const strong = re => product._whole ? re.test(nm) : (re.test(C.txt) && (shareOf(re) >= 8 || /folic acid|ferrous|reduced iron|\biron\b|dha|algal/.test(C.txt)));
+    const credits = [];
+    const cr = (short, text) => { credits.push({ level: 'green', text, src: 'ACOG / NIH', short, credit: true }); };
+    if (strong(FOLATE)) cr('Folate', 'Folate source (neural-tube support)');
+    if (strong(IRON_SRC)) cr('Iron', 'Iron source (needs rise in pregnancy)');
+    if (strong(CHOLINE_SRC)) cr('Choline', 'Choline source (baby brain development)');
+    if (strong(DHA_SRC) && !anyIng(HIGH_MERCURY)) cr('DHA', 'DHA / omega-3 source (brain + eye development)');
+    const negFlags = preg.filter(f => f.level !== 'green');
+    const dedup = preg.filter(f => !(f.level === 'green' && /^Natural source of folate/.test(f.text) && credits.some(c => c.short === 'Folate')));
+    preg.length = 0; dedup.forEach(f => preg.push(f)); credits.forEach(c => preg.push(c));
+    if (!negFlags.length && !preg.some(f => f.text.startsWith('No common'))) preg.unshift({ level: 'green', text: 'No common pregnancy flags found', src: '', short: 'No flags' });
+    const pLevel = negFlags.some(f => f.level === 'red') ? 'red' : negFlags.length ? 'amber' : 'green';
+    const pregLens = { level: pLevel, label: pLevel === 'red' ? 'Avoid' : pLevel === 'amber' ? 'Check' : 'Looks OK', flags: negFlags, credits };
+
+    // ---- goal scores: Build muscle + Lose weight (0–100) ----
+    const macro = k => { const v = num(k); return v == null ? 0 : v; };
+    const hasNutr = num('proteins_100g') != null || num('energy-kcal_100g') != null || num('carbohydrates_100g') != null || num('fat_100g') != null;
+    let goals = { muscle: null, weight: null };
+    if (hasNutr) {
+      const prot = macro('proteins_100g'), carb = macro('carbohydrates_100g'), fatg = macro('fat_100g'), fib = macro('fiber_100g');
+      let kcal = num('energy-kcal_100g'); if (kcal == null) { const kj = num('energy_100g'); kcal = kj != null ? kj / 4.184 : prot * 4 + Math.max(0, carb - fib) * 4 + fib * 2 + fatg * 9; }
+      const sgn = (product.serving_quantity != null && +product.serving_quantity > 0) ? +product.serving_quantity : null;
+      const srv = product._serving || sgn || (C.beverage ? 240 : 100);
+      const srvTxt = (product._serving || sgn) ? `${Math.round(srv)} ${C.beverage ? 'ml' : 'g'} serving` : `100 ${C.beverage ? 'ml' : 'g'}`;
+      const pps = prot * srv / 100, ppk = kcal >= 10 ? prot / kcal * 100 : (prot > 0.5 ? 20 : 0), fpk = kcal >= 10 ? fib / kcal * 100 : 0;
+      const addG = added != null ? added : 0;
+      const sweetener = anyIng(SWEETENERS);
+      const mk = () => ({ raw: 0, rs: [] });
+      const put = (g, pts, label, detail) => { g.raw += pts; if (Math.abs(pts) >= 0.5) g.rs.push({ pts: Math.round(pts), label, detail, kind: pts > 0 ? 'up' : 'down' }); };
+      const finish = (g, names, soft) => {
+        const sc = Math.max(1, Math.min(100, Math.round(soft && g.raw < 15 ? 15 * Math.exp((g.raw - 15) / 30) : g.raw)));
+        g.rs.sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts));
+        return { score: sc, band: sc >= 80 ? { name: names[0], color: '#30d158' } : sc >= 60 ? { name: names[1], color: '#a3d930' } : sc >= 40 ? { name: names[2], color: '#ffd60a' } : sc >= 20 ? { name: names[3], color: '#ff9f0a' } : { name: names[4], color: '#ff453a' }, reasons: g.rs, srvTxt, protServing: pps, protPer100kcal: ppk, kcal100: kcal };
+      };
+      // Build muscle
+      const m = mk();
+      put(m, Math.min(45, ppk * 4.5), `Protein per calorie · ${ppk.toFixed(1)} g/100 kcal`, 'Lean-mass gains need protein-dense calories; ≥10 g per 100 kcal earns full marks.');
+      put(m, Math.min(30, pps * 1.2), `Protein per serving · ${pps.toFixed(0)} g (${srvTxt})`, 'About 20–40 g of protein per meal maximizes muscle protein synthesis (ISSN 2017; Schoenfeld 2018).');
+      let animalShare = product._whole ? (ANIMAL.test(norm(product.product_name)) ? 100 : 0) : shareOf(ANIMAL);
+      if (!product._whole && !C.items.length && ANIMAL.test(C.txt)) animalShare = 20;
+      if (prot >= 5 || pps >= 8) {
+        if (animalShare >= 15) put(m, 15, 'Complete, leucine-rich protein', 'Eggs, dairy, meat, fish and whey supply all essential amino acids and the most leucine per gram.');
+        else if (animalShare >= 4) put(m, 7, 'Some complete protein', 'Contains dairy / egg / meat protein, which is rich in leucine.');
+        else if ((product._whole && SOY_COMPLETE.test(nm)) || shareOf(SOY_COMPLETE) >= 15) put(m, 8, 'Complete plant protein', 'Soy and quinoa contain all essential amino acids.');
+        else if ((product._whole && PLANT_PROT.test(nm)) || shareOf(PLANT_PROT) >= 15) put(m, 3, 'Plant protein', 'Lower in leucine; pair sources or eat a bit more of it.');
+      }
+      if (nova <= 2) put(m, 5, 'Whole or minimally processed', 'Protein from whole foods comes with fewer additives.');
+      if (addG > 8) put(m, -Math.min(25, (addG - 5) * (C.beverage ? 2.5 : 0.9)), `Added sugar · ~${addG.toFixed(0)} g/100 ${C.beverage ? 'ml' : 'g'}`, 'Sugar adds calories without helping recovery.');
+      if (ppk < 3 && addG > 10) put(m, -10, 'Low protein + high sugar', 'Mostly empty calories for a muscle goal.');
+      if (nova === 4) put(m, -6, 'Ultra-processed', 'Protein bars and shakes can still work; whole sources are more reliable.');
+      if (anyIng(NITRITE) || /processed-meats|sausages|hams|bacons|salamis|hot-dogs/.test(C.tags)) put(m, -8, 'Processed meat', 'High protein, but processed meat carries cancer-risk flags.');
+      if (anyIng(ALCOHOL)) put(m, -15, 'Alcohol', 'Alcohol blunts muscle protein synthesis.');
+      goals.muscle = finish(m, ['Great', 'Good', 'Okay', 'Low', 'Poor']);
+      // Lose weight
+      const w = mk(), zeroCal = C.beverage && kcal <= 4;
+      if (zeroCal) put(w, 45, 'Zero-calorie drink', 'No calories means no energy-density cost.');
+      else if (C.beverage) put(w, Math.max(0, 40 * (1 - kcal / 50)), `Calories · ${kcal.toFixed(0)} kcal/100 ml`, 'Liquid calories are less filling than food calories.');
+      else put(w, 40 * Math.max(0, Math.min(1, (450 - kcal) / 400)), `Calorie density · ${kcal.toFixed(0)} kcal/100 g`, 'Lower energy density (more water + fiber per calorie) is linked to easier weight control (Rolls; Ello-Martin 2007).');
+      if (kcal >= 5) {
+        put(w, Math.min(25, ppk * 2.5), `Protein per calorie · ${ppk.toFixed(1)} g/100 kcal`, 'Protein is the most satiating macronutrient (Weigle 2005).');
+        put(w, Math.min(20, fpk * 5), `Fiber per calorie · ${fpk.toFixed(1)} g/100 kcal`, 'Fiber slows eating and adds fullness; ≥4 g per 100 kcal earns full marks.');
+      }
+      if (nova <= 2) put(w, 10, 'Whole or minimally processed', 'Minimally processed diets lowered intake by ~500 kcal/day in the NIH ultra-processed food trial (Hall 2019).');
+      if (zeroCal && nova <= 3 && !sweetener) put(w, 15, 'Hydration with no calories', 'Water and unsweetened drinks replace liquid calories.');
+      if (addG > 3) put(w, -Math.min(C.beverage ? 15 : 25, addG * (C.beverage ? 1.5 : 1)), `Added sugar · ~${addG.toFixed(0)} g/100 ${C.beverage ? 'ml' : 'g'}`, 'Added sugar is calories with little fullness.');
+      if (C.beverage && kcal >= 10) put(w, -Math.min(25, kcal * 0.5), 'Liquid calories', 'Sugary drinks are consistently linked to weight gain.');
+      if (nova === 4) put(w, -10, 'Ultra-processed', 'Ultra-processed foods drove ~500 kcal/day more eating in a controlled NIH trial.');
+      if (sweetener) put(w, -3, 'Artificial sweetener', 'No calories, but WHO (2023) does not recommend them for weight control.');
+      goals.weight = finish(w, ['Great', 'Good', 'Okay', 'Dense', 'Very dense'], true);
+    }
+
     reasons.sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts));
     const band = total >= 80 ? { name: 'Thrive', color: '#30d158' } : total >= 60 ? { name: 'Good', color: '#a3d930' } : total >= 40 ? { name: 'Okay', color: '#ffd60a' } : total >= 20 ? { name: 'Limit', color: '#ff9f0a' } : { name: 'Avoid', color: '#ff453a' };
     return {
       score: total, band, base, nova, novaLabel, novaGuessed, reasons,
-      up: reasons.filter(r => r.pts > 0).slice(0, 3), down: reasons.filter(r => r.pts < 0).slice(0, 3), pregnancy: preg,
+      up: reasons.filter(r => r.pts > 0).slice(0, 3), down: reasons.filter(r => r.pts < 0).slice(0, 3), pregnancy: preg, pregLens, goals,
     };
   }
   const CHIPS = [[/sugary drink|added sugar/i, 'Added sugar'], [/ultra-processed/i, 'Ultra-processed'], [/^processed|culinary/i, 'Processed'], [/high-fructose/i, 'Corn syrup'], [/sweetener/i, 'Sweetener'],
