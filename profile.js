@@ -48,21 +48,21 @@
       let b = clean.slice(m.index).search(/[,()\[\];.]/); b = b < 0 ? clean.length : m.index + b;
       let seg = clean.slice(a, b).replace(/\s+/g, ' ').trim(); if (!seg || seg.length > 32) seg = m[0].trim(); return seg;
     };
-    const push = (level, text, kind) => { if (!out.some(o => o.text === text)) out.push({ level, text, kind }); };
+    const push = (level, text, kind, emoji) => { if (!out.some(o => o.text === text)) out.push({ level, text, kind, emoji }); };
     p.allergies.forEach(id => {
       const a = ALLERGENS.find(x => x.id === id); if (!a) return;
       const hit = firstHit(a.re, a.not), tag = a.tags.some(t => atags.includes(t));
-      if (hit || tag) push('red', `Contains ${hit || a.short}: you flagged ${a.short}`, 'allergy');
-      else if (a.tags.some(t => ttags.includes(t)) || new RegExp('may contain[^.]*' + a.re.source).test(txt)) push('amber', `May contain traces of ${a.short}: you flagged ${a.short}`, 'allergy');
+      if (hit || tag) push('red', `Contains ${hit || a.short}`, 'allergy', a.emoji);
+      else if (a.tags.some(t => ttags.includes(t)) || new RegExp('may contain[^.]*' + a.re.source).test(txt)) push('amber', `May contain ${a.short}`, 'allergy', a.emoji);
     });
     p.sens.forEach(id => {
       const s = SENS.find(x => x.id === id); if (!s) return;
       let hit = firstHit(s.re, s.not);
       if (id === 'sugar') { const add = product.nutriments && product.nutriments['added-sugars_100g']; if (product._whole || add === 0) hit = null; }
       if (!hit && s.tags && s.tags.some(t => atags.includes(t))) hit = s.label.toLowerCase();
-      if (hit) push('amber', `Has ${hit}: you flagged ${s.label.toLowerCase()}`, 'sens');
+      if (hit) push('amber', s.label, 'sens', s.emoji);
     });
-    const custom = (list, level, kind) => list.forEach(w => { const k = norm(w).trim(); if (k.length > 1 && txt.includes(k)) push(level, `Has ${k}: you flagged it`, kind); });
+    const custom = (list, level, kind) => list.forEach(w => { const k = norm(w).trim(); if (k.length > 1 && txt.includes(k)) push(level, (level === 'red' ? 'Contains ' : 'Has ') + k, kind, level === 'red' ? '⛔️' : '⚠️'); });
     custom(p.customAllergies, 'red', 'allergy'); custom(p.customSens, 'amber', 'sens');
     out.sort((a, b) => (a.level === 'red' ? 0 : 1) - (b.level === 'red' ? 0 : 1));
     return out;

@@ -7,10 +7,10 @@
     squeeze: { aspect: 0.5, fill: 0.62, profile: [[0, .9], [.025, 1], [.56, 1], [.63, .93], [.72, .6], [.79, .57], [.8, .57]], cap: [.8, 1, .58, 'squeeze'] },
     bottle: { aspect: 0.36, fill: 0.78, profile: [[0, .86], [.025, .96], [.09, 1], [.3, .94], [.36, 1], [.58, .97], [.72, .55], [.84, .31], [.88, .31]], cap: [.88, 1, .34, 'screw'] },
     can: { aspect: 0.56, fill: 0.9, profile: [[0, .82], [.03, 1], [.92, 1], [.97, .86], [1, .85]], cap: null, rim: true },
-    jar: { aspect: 0.8, fill: 0.82, profile: [[0, .94], [.025, 1], [.8, 1], [.84, .9], [.86, .9]], cap: [.86, 1, .95, 'lid'] },
+    jar: { aspect: 0.68, fill: 0.82, profile: [[0, .94], [.025, 1], [.8, 1], [.84, .9], [.86, .9]], cap: [.86, 1, .95, 'lid'] },
     box: { aspect: 0.68, fill: 0.93, profile: [[0, 1], [1, 1]], cap: null, box: true },
     bag: { aspect: 0.72, fill: 0.82, profile: [[0, .9], [.05, 1], [.85, 1], [.93, .92], [.94, .92]], cap: [.94, 1, .92, 'crimp'] },
-    tub: { aspect: 1.05, fill: 0.84, profile: [[0, .82], [.02, .86], [.88, 1], [.9, 1]], cap: [.9, 1, 1.03, 'lid'] },
+    tub: { aspect: 0.82, fill: 0.84, profile: [[0, .82], [.02, .86], [.88, 1], [.9, 1]], cap: [.9, 1, 1.03, 'lid'] },
   };
 
   function hwAt(profile, y) {
@@ -161,8 +161,8 @@
 
     // container geometry
     const s = SHAPES[opt.container] || SHAPES.jar;
-    let ch = 640, cw = ch * s.aspect; if (cw > 330) { cw = 330; ch = cw / s.aspect; }
-    if (s.aspect > 0.9) { cw = 330; ch = Math.min(640, cw / s.aspect); }
+    let ch = 660, cw = ch * s.aspect; if (cw > 360) { cw = 360; ch = cw / s.aspect; }
+    if (s.aspect > 0.9) { cw = 360; ch = Math.min(660, cw / s.aspect); }
     const cx = 575, bottom = FLOOR;
     // product photo
     const img = opt.image;
@@ -200,12 +200,18 @@
     const sg2 = ctx.createRadialGradient(cx, bottom + 4, 4, cx, bottom + 4, cw * 0.75);
     sg2.addColorStop(0, 'rgba(0,0,0,0.6)'); sg2.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg2; ctx.fillRect(cx - cw, bottom - 20, cw * 2, 50);
 
-    // layers (first ingredient on top, like the original graphic)
-    const groups = result.groups;
-    const vis = groups.map(gp => Math.max(gp.est, 1.6));
-    const vsum = vis.reduce((a, v) => a + v, 0);
-    const bottomUp = groups.slice().reverse(), visUp = vis.slice().reverse().map(v => v / vsum);
-    const cuts = layerCuts(s, cw, ch, visUp);
+    // ---- layers: only the main ingredients; the rest merged into "Other" ----
+    const groups = mainGroups(result.groups, product._whole ? 1.5 : 3);
+    const liquidH = s.fill * (ch - 12), MIN = Math.max(54, Math.min(70, liquidH / (groups.length * 1.9)));
+    // visual shares: honest proportions, but bump tiny layers so each is ≥ MIN px tall
+    let k = 0, cuts, visUp;
+    const bottomUp = groups.slice().reverse();
+    for (let it = 0; it < 60; it++) {
+      const vis = bottomUp.map(g2 => Math.max(g2.est, k)); const sum = vis.reduce((x, v) => x + v, 0);
+      visUp = vis.map(v => v / sum); cuts = layerCuts(s, cw, ch, visUp);
+      const minH = Math.min(...bottomUp.map((_, i) => (cuts[i + 1] - cuts[i]) * (ch - 12)));
+      if (minH >= MIN - 0.5 || k > 60) break; k += 1;
+    }
     ctx.save(); outlinePath(ctx, s, cx, bottom, cw, ch, 6); ctx.clip();
     const yOf = f => bottom - 6 - f * (ch - 12);
     const mids = [];
@@ -215,83 +221,93 @@
       ctx.fillStyle = gp.color; ctx.fillRect(cx - cw / 2, yTop, cw, yBot - yTop + 0.5);
       texture(ctx, gp.tex, cx - cw / 2, yTop, cx + cw / 2, yBot, R);
       ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(cx - cw / 2, yTop, cw, 1.5);
-      mids.push({ gp, y: (yTop + yBot) / 2, yf: (cuts[i] + cuts[i + 1]) / 2 });
+      mids.push({ gp, y: (yTop + yBot) / 2, yTop, yBot, yf: (cuts[i] + cuts[i + 1]) / 2 });
     });
-    // meniscus at the top of the fill
     const yTopFill = yOf(cuts[cuts.length - 1]);
     ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(cx - cw / 2, yTopFill - 1, cw, 2.5);
     ctx.restore();
     drawGlass(ctx, s, cx, bottom, cw, ch);
     drawCap(ctx, s, cx, bottom, cw, ch);
 
-    // labels
-    const LX = 790, LW = 270;
-    const blocks = mids.slice().reverse().map(m => {
-      ctx.font = '800 25px Inter, sans-serif';
-      const lines = wrap(ctx, m.gp.name.toUpperCase(), LW, m.gp.isRest ? 4 : 3);
-      const showRange = !m.gp.fixed && (m.gp.hi - m.gp.lo) >= 1;
-      const hgt = 50 + lines.length * 29 + ((showRange || m.gp.fixed) ? 26 : 0) + 12;
-      return { m, lines, showRange, h: hgt, want: m.y - 30 };
-    });
-    // de-overlap
-    const topLimit = 300, botLimit = FLOOR + 40;
-    let y = topLimit;
-    blocks.forEach(b => { b.y = Math.max(b.want, y); y = b.y + b.h; });
-    let over = y - botLimit;
-    if (over > 0) for (let i = blocks.length - 1; i >= 0; i--) { const nb = blocks[i]; const lim = i < blocks.length - 1 ? blocks[i + 1].y - nb.h : botLimit - nb.h; nb.y = Math.min(nb.y, lim); }
-    blocks.forEach(b => b.y = Math.max(topLimit, b.y));
-    ctx.textAlign = 'left';
-    blocks.forEach(b => {
-      const edgeX = cx + hwAt(s.profile, b.m.yf * s.fill) * cw / 2;
-      const ly = b.y + 30;
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(edgeX - 4, b.m.y); ctx.lineTo(LX - 34, b.m.y); ctx.lineTo(LX - 34, ly); ctx.lineTo(LX - 12, ly); ctx.stroke();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(edgeX - 4, b.m.y, 4.5, 0, 6.283); ctx.fill();
-      ctx.fillStyle = '#3fc8ff'; ctx.font = '800 46px Inter, sans-serif'; ctx.fillText(b.m.gp.label, LX, ly + 16);
-      ctx.fillStyle = '#ffffff'; ctx.font = '800 25px Inter, sans-serif';
-      b.lines.forEach((l, i) => ctx.fillText(l, LX, ly + 50 + i * 29));
-      if (b.showRange) {
-        ctx.fillStyle = '#9fa3ad'; ctx.font = '500 20px Inter, sans-serif';
-        ctx.fillText(`likely ${Math.round(b.m.gp.lo)}–${Math.round(b.m.gp.hi)}%`, LX, ly + 50 + b.lines.length * 29 + 2);
-      } else if (b.m.gp.fixed) {
-        ctx.fillStyle = '#9fa3ad'; ctx.font = '500 20px Inter, sans-serif'; ctx.fillText('stated on label', LX, ly + 50 + b.lines.length * 29 + 2);
+    // ---- labels: each centered on its own layer, right next to it; size follows layer height ----
+    const maxEdge = cx + cw / 2;
+    const LX = maxEdge + 34, LW = W - LX - 36;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    mids.forEach(m => {
+      const h = m.yBot - m.yTop, gp = m.gp;
+      const edgeX = cx + hwAt(s.profile, m.yf * s.fill) * cw / 2 - 6;
+      const name = shortName(gp.name);
+      // tick: short horizontal line from the layer edge to the label column
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(edgeX + 8, m.y); ctx.lineTo(LX - 12, m.y); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(edgeX + 8, m.y, 4, 0, 6.283); ctx.fill();
+      const band = h - 6;
+      // two-line layout (big % over name) when the layer is tall enough, else one line "12% Name"
+      let pf = Math.min(68, Math.max(20, band * 0.5)), nf = Math.max(22, Math.min(34, pf * 0.55));
+      const lines2 = () => { ctx.font = `800 ${nf}px Inter, sans-serif`; return wrap(ctx, name, LW, band > pf + nf * 2.6 ? 2 : 1); };
+      let nl = lines2();
+      const need2 = pf * 1.0 + nl.length * nf * 1.15 + 4;
+      if (band >= need2 && band >= 92) {
+        const top = m.y - need2 / 2;
+        ctx.fillStyle = '#3fc8ff'; ctx.font = `800 ${pf}px Inter, sans-serif`; ctx.fillText(gp.label, LX, top + pf * 0.5);
+        ctx.fillStyle = '#ffffff'; ctx.font = `800 ${nf}px Inter, sans-serif`;
+        nl.forEach((l, i) => ctx.fillText(l, LX, top + pf + 4 + nf * 0.58 + i * nf * 1.15));
+      } else {
+        // single line, shrink to fit the band height and the column width
+        let fs = Math.max(26, Math.min(40, band * 0.66));
+        const fit = () => { ctx.font = `800 ${fs}px Inter, sans-serif`; return ctx.measureText(gp.label + '  ' + name).width; };
+        while (fit() > LW && fs > 22) fs -= 1;
+        let nm = name; ctx.font = `800 ${fs}px Inter, sans-serif`;
+        while (ctx.measureText(gp.label + '  ' + nm).width > LW && nm.length > 3) nm = nm.slice(0, -2).trim() + '…';
+        ctx.fillStyle = '#3fc8ff'; ctx.fillText(gp.label, LX, m.y + 1);
+        const pw = ctx.measureText(gp.label + '  ').width;
+        ctx.fillStyle = '#ffffff'; ctx.fillText(nm, LX + pw, m.y + 1);
       }
     });
+    ctx.textBaseline = 'alphabetic';
 
-    // footer: disclosure + confidence + source
+    // ---- footer (compact) ----
     ctx.textAlign = 'center';
     if (opt.noFooter) return canvas;
-    if (product._whole) {
-      ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(60, 1112, W - 120, 1.5);
-      ctx.fillStyle = '#ececf0'; ctx.font = '700 25px Inter, sans-serif';
-      ctx.fillText('Typical composition per 100 g. Varies by variety and preparation.', W / 2, 1156);
-      ctx.fillStyle = '#85858d'; ctx.font = '500 20px Inter, sans-serif';
-      ctx.fillText('data: approximate USDA FoodData Central averages', W / 2, 1199);
-    } else {
-    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(60, 1112, W - 120, 1.5);
-    ctx.fillStyle = '#ececf0'; ctx.font = '700 25px Inter, sans-serif';
-    ctx.fillText('Estimated from ingredient order and nutrition facts. Not manufacturer data.', W / 2, 1156);
-    const conf = result.confidence, cc = conf === 'High' ? '#4cd964' : conf === 'Medium' ? '#ffcc00' : '#ff6b5b';
-    ctx.font = '700 23px Inter, sans-serif';
-    const ctext = `Confidence: ${conf.toUpperCase()}  ·  "likely" = 80% plausible range`;
-    const tw = ctx.measureText(ctext).width;
-    ctx.fillStyle = cc; ctx.beginPath(); ctx.arc(W / 2 - tw / 2 - 16, 1191, 8, 0, 6.283); ctx.fill();
-    ctx.fillStyle = '#c9c9cf'; ctx.fillText(ctext, W / 2 + 6, 1199);
-    ctx.fillStyle = '#85858d'; ctx.font = '500 20px Inter, sans-serif';
-    const brand = product.brands && product.brands.split(',')[0].trim();
-    const pname = (brand && product.product_name && product.product_name.toLowerCase().includes(brand.toLowerCase())) ? product.product_name : [brand, product.product_name].filter(Boolean).join(' · ');
-    const src = product._fromLabel ? `${pname ? pname + '  ·  ' : ''}data: read from a label photo (OCR, reviewed by user)` : `${pname ? pname + '  ·  ' : ''}barcode ${product.code || ''}  ·  data: Open Food Facts (ODbL)`;
-    wrap(ctx, src, 960, 2).forEach((l, i) => ctx.fillText(l, W / 2, 1236 + i * 26));
-    if (result.warnings && result.warnings.some(w => /agree|truncated|conflict/.test(w))) {
-      ctx.fillStyle = '#ffb04d'; ctx.font = '600 19px Inter, sans-serif'; ctx.fillText('⚠ Source data may be incomplete', W / 2, 1290);
-    }
-    }
-    // brand mark
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(60, 1122, W - 120, 1.5);
+    ctx.fillStyle = '#d8d8de'; ctx.font = '700 26px Inter, sans-serif';
+    ctx.fillText(product._whole ? 'Typical composition · per 100 g' : 'Estimate · not medical advice', W / 2, 1172);
+    ctx.fillStyle = '#7d7d86'; ctx.font = '500 20px Inter, sans-serif';
+    const src = product._whole ? 'data: USDA FoodData Central (approx.)' : product._fromLabel ? 'data: your label photo' : 'data: Open Food Facts';
+    ctx.fillText(src, W / 2, 1212);
     ctx.font = '800 22px Inter, sans-serif'; const bt = 'INGREDIENT X-RAY'; const bw = ctx.measureText(bt).width + 36;
-    ctx.save(); ctx.translate(W / 2, 1318); ctx.transform(1, 0, -0.18, 1, 0, 0);
+    ctx.save(); ctx.translate(W / 2, 1290); ctx.transform(1, 0, -0.18, 1, 0, 0);
     ctx.fillStyle = '#ffffff'; roundRect(ctx, -bw / 2, -16, bw, 32, 3); ctx.fill(); ctx.restore();
-    ctx.fillStyle = '#111'; ctx.fillText(bt, W / 2, 1326);
+    ctx.fillStyle = '#111'; ctx.fillText(bt, W / 2, 1298);
     return canvas;
+  }
+
+  // keep the main ingredients (≥3%, max 4), merge the rest into "Other"
+  function mainGroups(groups, minShare) {
+    minShare = minShare || 3;
+    const all = [];
+    groups.forEach(g => { if (g.isRest || /\+ more$/.test(g.name)) all.push(Object.assign({}, g, { _rest: true })); else all.push(g); });
+    const keep = all.filter(g => !g._rest && g.est >= minShare).slice(0, 4);
+    const rest = all.filter(g => !keep.includes(g));
+    const out = keep.map(g => Object.assign({}, g));
+    const restSum = rest.reduce((a, g) => a + g.est, 0);
+    if (rest.length && restSum >= 0.5) {
+      out.push({ name: rest.length === 1 && !rest[0]._rest ? rest[0].name : 'Other', est: restSum, color: rest.length === 1 ? rest[0].color : '#6b5a4e', tex: 'mixed', isRest: true });
+    }
+    const floors = out.map(g => Math.floor(g.est)); let left = Math.round(out.reduce((a, g) => a + g.est, 0)) - floors.reduce((a, v) => a + v, 0);
+    out.map((g, i) => [g.est - floors[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (left > 0) { floors[i]++; left--; } });
+    out.forEach((g, i) => { g.label = floors[i] < 1 ? '<1%' : floors[i] + '%'; });
+    return out;
+  }
+  const SHORT = [[/high[- ]fructose corn syrup|glucose[- ]fructose syrup/i, 'Corn syrup'], [/carbonated water/i, 'Water'], [/distilled (white )?vinegar/i, 'Vinegar'], [/modified (food |corn )?starch/i, 'Starch'],
+    [/tomato (paste|concentrate|puree)/i, 'Tomato'], [/skim(med)? milk( powder)?/i, 'Milk powder'], [/(fat-)?reduced (fat )?cocoa|cocoa powder/i, 'Cocoa'], [/vegetable oil|palm oil/i, m => m[0].replace(/^\w/, c => c.toUpperCase())],
+    [/natural flavou?rs?/i, 'Flavors'], [/caramel colou?r/i, 'Caramel color'], [/starch & other carbs/i, 'Carbs'], [/natural sugars/i, 'Sugars'], [/vitamins, minerals.*|minerals.*more/i, 'Minerals'], [/healthy fats/i, 'Fats']];
+  function shortName(n) {
+    n = String(n || '').replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '').trim();
+    for (const [re, rep] of SHORT) { const m = n.match(re); if (m) return typeof rep === 'function' ? rep(m) : rep; }
+    n = n.replace(/\b(organic|natural|distilled|concentrated|refined|pure|fresh|dried|dehydrated|enriched)\b\s*/gi, '').trim();
+    const w = n.split(/\s+/); if (w.length > 3) n = w.slice(0, 3).join(' ');
+    return n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
   }
 
   function ring(ctx, x, y, r, lw, score, color) {
@@ -300,45 +316,35 @@
     const a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2 * Math.max(0.01, score / 100);
     ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 30; ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke(); ctx.restore();
   }
-  /** 9:16 story card: score + layered visual + reasons + disclosure */
+  /** 9:16 story card: score + layered visual + 2 reason chips + one-line disclosure */
   function drawStory(canvas, opt) {
     const SW = 1080, SH = 1920; canvas.width = SW; canvas.height = SH;
     const ctx = canvas.getContext('2d'); const sc = opt.score;
-    let g = ctx.createLinearGradient(0, 0, 0, SH); g.addColorStop(0, '#0d0d10'); g.addColorStop(0.5, '#141418'); g.addColorStop(1, '#08080a');
+    let g = ctx.createLinearGradient(0, 0, 0, SH); g.addColorStop(0, '#191512'); g.addColorStop(1, '#0c0a09');
     ctx.fillStyle = g; ctx.fillRect(0, 0, SW, SH);
-    g = ctx.createRadialGradient(SW / 2, 330, 20, SW / 2, 330, 620); g.addColorStop(0, sc.band.color + '44'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, SW, 900);
-    const SF = "-apple-system, 'SF Pro Display', Inter, system-ui, sans-serif";
-    ctx.textAlign = 'center'; ctx.fillStyle = '#8e8e93'; ctx.font = `600 30px ${SF}`;
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
-    ctx.fillText('INGREDIENT X-RAY', SW / 2, 110);
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    ctx.fillStyle = '#ffffff'; ctx.font = `700 46px ${SF}`;
-    const nm = opt.title || opt.product.product_name || 'This product';
-    wrap(ctx, nm, 900, 1).forEach(l => ctx.fillText(l, SW / 2, 180));
-    // ring
-    const cy = 420; ring(ctx, SW / 2, cy, 175, 34, sc.score, sc.band.color);
-    ctx.fillStyle = '#fff'; ctx.font = `800 150px ${SF}`; ctx.textBaseline = 'middle'; ctx.fillText(String(sc.score), SW / 2, cy - 4);
-    ctx.textBaseline = 'alphabetic'; ctx.font = `600 30px ${SF}`; ctx.fillStyle = '#8e8e93'; ctx.fillText('/ 100', SW / 2, cy + 95);
-    ctx.font = `700 40px ${SF}`; ctx.fillStyle = sc.band.color; ctx.fillText(`Longevity Score · ${sc.band.name}`, SW / 2, cy + 255);
-    // poster without its footer
+    g = ctx.createRadialGradient(SW / 2, 360, 20, SW / 2, 360, 620); g.addColorStop(0, sc.band.color + '40'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, SW, 900);
+    const SF = "ui-rounded, 'SF Pro Rounded', -apple-system, Inter, system-ui, sans-serif";
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.font = `800 52px ${SF}`;
+    wrap(ctx, opt.title || opt.product.product_name || 'This food', 920, 1).forEach(l => ctx.fillText(l, SW / 2, 150));
+    const cy = 400; ring(ctx, SW / 2, cy, 165, 36, sc.score, sc.band.color);
+    ctx.fillStyle = '#fff'; ctx.font = `800 150px ${SF}`; ctx.textBaseline = 'middle'; ctx.fillText(String(sc.score), SW / 2, cy + 6); ctx.textBaseline = 'alphabetic';
+    ctx.font = `800 54px ${SF}`; ctx.fillStyle = sc.band.color; ctx.fillText(sc.band.name, SW / 2, cy + 255);
+    ctx.font = `600 28px ${SF}`; ctx.fillStyle = '#a39a92'; ctx.fillText('Longevity score', SW / 2, cy + 300);
     const pc = document.createElement('canvas'); draw(pc, Object.assign({}, opt, { noFooter: true }));
-    const top = 700, ph = 840, sw = 1080, sy = 40, sh = 1100;
-    const scale = ph / sh, dw = sw * scale;
-    ctx.save(); roundRect(ctx, (SW - dw) / 2, top, dw, ph, 40); ctx.clip(); ctx.drawImage(pc, 0, sy, sw, sh, (SW - dw) / 2, top, dw, ph); ctx.restore();
-    ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 2; roundRect(ctx, (SW - dw) / 2, top, dw, ph, 40); ctx.stroke();
-    // reasons
-    let y = top + ph + 78; ctx.textAlign = 'left'; ctx.font = `600 32px ${SF}`;
-    const rs = sc.down.slice(0, 2).concat(sc.up.slice(0, sc.down.length >= 2 ? 1 : 3 - sc.down.slice(0, 2).length)).slice(0, 3);
-    rs.forEach(r => {
-      ctx.fillStyle = r.pts > 0 ? '#30d158' : '#ff453a'; ctx.fillText(r.pts > 0 ? '▲' : '▼', 120, y);
-      ctx.fillStyle = '#e5e5ea'; wrap(ctx, r.label, 760, 1).forEach(l => ctx.fillText(l, 170, y));
-      ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'right'; ctx.fillText((r.pts > 0 ? '+' : '') + r.pts, SW - 120, y); ctx.textAlign = 'left';
-      y += 54;
+    const top = 750, ph = 860, sw = 1080, sy = 40, sh = 1080, dw = sw * ph / sh;
+    ctx.save(); roundRect(ctx, (SW - dw) / 2, top, dw, ph, 44); ctx.clip(); ctx.drawImage(pc, 0, sy, sw, sh, (SW - dw) / 2, top, dw, ph); ctx.restore();
+    // reason chips
+    const chips = sc.reasons.slice(0, 2); ctx.font = `700 34px ${SF}`;
+    const cw2 = chips.map(r => ctx.measureText((r.pts > 0 ? '↑ ' : '↓ ') + r.chip).width + 56); const gap = 18;
+    let x = SW / 2 - (cw2.reduce((a, v) => a + v, 0) + gap * (chips.length - 1)) / 2; const yC = top + ph + 70;
+    chips.forEach((r, i) => {
+      const col = r.pts > 0 ? '#45cf8c' : '#ff6b5e';
+      ctx.fillStyle = col + '2e'; roundRect(ctx, x, yC - 38, cw2[i], 66, 33); ctx.fill();
+      ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText((r.pts > 0 ? '↑ ' : '↓ ') + r.chip, x + cw2[i] / 2, yC + 7); x += cw2[i] + gap;
     });
-    ctx.textAlign = 'center'; ctx.fillStyle = '#8e8e93'; ctx.font = `500 23px ${SF}`;
-    ['Estimate from public label data, inspired by longevity research.', 'Not medical advice. Not endorsed by Bryan Johnson or any expert.'].forEach((l, i) => ctx.fillText(l, SW / 2, SH - 130 + i * 34));
-    ctx.fillStyle = '#ffffff'; ctx.font = `600 26px ${SF}`; ctx.fillText(opt.url || 'alexmarkop7.github.io/Ingredient-xray', SW / 2, SH - 40);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#8a8179'; ctx.font = `600 26px ${SF}`; ctx.fillText('Estimate · not medical advice', SW / 2, SH - 92);
+    ctx.fillStyle = '#ffffff'; ctx.font = `700 28px ${SF}`; ctx.fillText(opt.url || 'alexmarkop7.github.io/Ingredient-xray', SW / 2, SH - 46);
     return canvas;
   }
-  root.XRayRender = { draw, drawStory, ring, SHAPES, W, H };
+  root.XRayRender = { draw, drawStory, ring, mainGroups, shortName, SHAPES, W, H };
 })(typeof self !== 'undefined' ? self : this);

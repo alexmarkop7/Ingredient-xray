@@ -136,7 +136,7 @@
     code = String(code).replace(/\D/g, '');
     try {
       if (code.length < 6) { setStatus('That code looks too short. UPCs have 12 digits, EANs 13.', true); return; }
-      setStatus('Looking up ' + code + '…');
+      setStatus('Looking up…');
       const j = await fetchProduct(code);
       if (!j || j.status !== 1 || !j.product) {
         setStatus(`${code} isn't in Open Food Facts yet. Scan the label instead?`, true, { label: 'Scan label', fn: () => openSheet('labelSheet') }); return;
@@ -183,7 +183,8 @@
     $('rg0').setAttribute('stop-color', col); $('rg1').setAttribute('stop-color', shade(col));
     const prog = $('ringProg'); prog.style.transition = 'none'; prog.style.strokeDashoffset = 590.6; prog.style.setProperty('--glow', col + '88');
     $('band').textContent = sc.band.name; $('band').style.color = col;
-    $('bandLine').textContent = BAND_LINES[sc.band.name] + (sc.novaGuessed && !p._whole ? ' Processing level estimated from ingredients.' : '');
+    const tc = $('topChips'); tc.innerHTML = '';
+    sc.reasons.slice(0, 2).forEach(r => { const c = document.createElement('span'); c.className = 'rchip ' + (r.pts > 0 ? 'up' : 'down'); c.textContent = (r.pts > 0 ? '↑ ' : '↓ ') + r.chip; tc.appendChild(c); });
     // reasons
     const ul = $('reasons'); ul.innerHTML = '';
     const rs = sc.down.concat(sc.up);
@@ -198,7 +199,7 @@
     sc.pregnancy.forEach(f => { const li = document.createElement('li'); li.innerHTML = `<span class="dot ${f.level}"></span><span><span class="t"></span>${f.src ? '<span class="src"></span>' : ''}</span>`; li.querySelector('.t').textContent = f.text; if (f.src) li.querySelector('.src').textContent = '· ' + f.src; pg.appendChild(li); });
     renderPersonal(p, result);
     $('pregCard').hidden = !XRayProfile.wantsPregnancy();
-    $('confTag').textContent = p._whole ? 'USDA averages' : `${result.confidence} confidence`;
+    $('details').open = false;
     showDetails(p, result);
     setStatus(''); show('result');
     // animate
@@ -238,20 +239,20 @@
 
   // ---------- personal alerts ----------
   function renderPersonal(p, result) {
-    const card = $('personal'), alerts = XRayProfile.check(p, result), prof = XRayProfile.get();
+    const card = $('personal'), prof = XRayProfile.get();
+    let alerts = XRayProfile.check(p, result);
+    const preg = (XRayProfile.get().goals.includes('pregnancy') && current && current.sc) ? current.sc.pregnancy.filter(f => f.level !== 'green').map(f => ({ level: f.level, text: f.short, emoji: '🤰' })) : [];
+    const hasCaf = alerts.some(x => /caffeine|cocoa|coffee|tea|cola/i.test(x.text));
+    alerts = alerts.concat(preg.filter(x => !(hasCaf && /caffeine/i.test(x.text))));
     card.classList.remove('red', 'amber', 'ok');
-    if (!XRayProfile.hasFlags(prof)) { card.hidden = true; return; }
+    if (!XRayProfile.hasFlags(prof) && !alerts.length) { card.hidden = true; return; }
     card.hidden = false;
-    const ul = $('pAlerts'); ul.innerHTML = '';
-    if (!alerts.length) {
-      card.classList.add('ok'); $('pIco').textContent = '✅'; $('pTitle').textContent = 'Nothing you flagged was found';
-    } else {
-      const red = alerts.some(a => a.level === 'red');
-      card.classList.add(red ? 'red' : 'amber'); $('pIco').textContent = red ? '⛔️' : '⚠️';
-      $('pTitle').textContent = red ? 'Contains something you\'re allergic to' : 'Heads up for you';
-      alerts.forEach(a => { const li = document.createElement('li'); li.innerHTML = `<span class="dot ${a.level}"></span><span></span>`; li.lastChild.textContent = a.text; ul.appendChild(li); });
-      if (red) haptic([30, 60, 30]);
-    }
+    const box = $('pAlerts'); box.innerHTML = '';
+    if (!alerts.length) alerts = [{ level: 'green', text: 'Nothing you flagged', emoji: '✓' }];
+    const red = alerts.some(a => a.level === 'red'), amber = alerts.some(a => a.level === 'amber');
+    card.classList.add(red ? 'red' : amber ? 'amber' : 'ok');
+    alerts.forEach(a => { const c = document.createElement('span'); c.className = 'alert ' + a.level; c.textContent = (a.emoji ? a.emoji + ' ' : '') + a.text; box.appendChild(c); });
+    if (red) haptic([30, 60, 30]);
   }
 
   // ---------- onboarding & profile ----------
@@ -357,7 +358,7 @@
         const r = await XRayLabel.ocr(labelFiles[i], pass => { ocrStep = i * 2 + pass; });
         texts.push(...r.texts); if (!labelImage) labelImage = r.image;
       }
-      ocrBar.style.width = '100%'; fillReview(texts); haptic(20);
+      ocrBar.style.width = '100%'; fillReview(texts); haptic(20); $('readLabelBtn').hidden = false;
     } catch (e) { console.error(e); setStatus('Could not read the photo. Type the ingredients and numbers below.', true); fillReview(['']); }
     finally { $('readLabelBtn').disabled = false; }
   }
@@ -377,7 +378,7 @@
     if (!ing.found) msgs.push("no “Ingredients:” list found");
     if (nu.found < 3) msgs.push('only ' + nu.found + ' nutrition values');
     if (N.basis === 'serving' && N.servingG == null && nu.found) msgs.push('serving size missing');
-    setStatus(msgs.length ? 'Heads up: ' + msgs.join(', ') + '. Fill in what you can.' : '', !!msgs.length);
+    setStatus(msgs.length ? 'Check: ' + msgs.join(', ') : '', !!msgs.length);
     setTimeout(() => $('reviewPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }
   let headlineTouched = false;
@@ -441,11 +442,11 @@
   $('saveBtn').addEventListener('click', save);
   $('labelFiles').addEventListener('change', e => {
     labelFiles = Array.from(e.target.files || []).slice(0, 3);
-    $('labelFilesText').textContent = labelFiles.length ? `${labelFiles.length} photo${labelFiles.length > 1 ? 's' : ''} selected · tap to change` : 'Take or choose photo(s)';
+    $('labelFilesText').textContent = labelFiles.length ? `✓ ${labelFiles.length} photo${labelFiles.length > 1 ? 's' : ''}` : '📸 Take photo';
     $('readLabelBtn').disabled = !labelFiles.length;
     if (labelFiles.length) readLabel();
   });
-  $('frontFile').addEventListener('change', e => { frontFile = e.target.files[0] || null; $('frontFileText').textContent = frontFile ? 'Front photo added ✓' : 'Optional: front-of-package photo'; });
+  $('frontFile').addEventListener('change', e => { frontFile = e.target.files[0] || null; $('frontFileText').textContent = frontFile ? '✓ Front photo' : 'Front photo (optional)'; });
   $('readLabelBtn').addEventListener('click', readLabel);
   $('generateBtn').addEventListener('click', generateFromLabel);
   $('fHeadline').addEventListener('input', () => { headlineTouched = true; });

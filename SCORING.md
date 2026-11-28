@@ -25,12 +25,12 @@ Every food starts at **72**, the value for a plain whole food. Each adjustment b
 | "Sometimes" foods | −10 | Don't Die "limit" foods: red meat, refined grains, dairy fat |
 | Organic | +2 | ACOG suggests organic when possible |
 
-The score is clamped to 1–100. Bands: 80+ Thrive, 60–79 Good, 40–59 Okay, 20–39 Limit, under 20 Avoid.
+Raw totals below 15 are softened with 15·e^((raw−15)/30) so very poor foods stay in Avoid but remain distinguishable. Then it is clamped to 1–100. Bands: 80+ Thrive, 60–79 Good, 40–59 Okay, 20–39 Limit, under 20 Avoid.
 
 **Calibration checks:**
 - Broccoli 94, blueberries 93, EVOO 94, salmon 98, almonds 100.
-- Sweet Baby Ray's 1, Coca-Cola 1, Nutella 1.
-- Diet Coke 11.
+- Sweet Baby Ray's 4, Coca-Cola 5, Nutella 7.
+- Diet Coke 13.
 
 ## Pregnancy-minded flags (general information, no effect on score)
 Flags cover:

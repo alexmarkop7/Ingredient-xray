@@ -112,18 +112,22 @@
     if ((product.labels_tags || []).some(t => /organic/.test(t))) { total += 2; add(2, 'Organic', 'ACOG suggests organic when possible to reduce pesticide exposure.'); }
     if (!upfMarkers && nIng >= 1 && nIng <= 4 && nova <= 3 && !product._whole) { total += 4; add(4, 'Short, clean ingredient list', 'Few ingredients, none of the flagged additives.'); }
 
+    // soft floor: keep very poor foods apart (and in the Avoid band) instead of all reading 1
+    const raw = total;
+    total = raw < 15 ? 15 * Math.exp((raw - 15) / 30) : raw;
     total = Math.max(1, Math.min(100, Math.round(total)));
+    reasons.forEach(r => { r.chip = chipOf(r.label); });
     // ---- pregnancy-minded flags (general info) ----
-    const fl = (level, text, src) => preg.push({ level, text, src });
+    const fl = (level, text, src, short) => preg.push({ level, text, src, short: short || text.split(':')[0] });
     if (anyIng(ALCOHOL) || /en:(alcoholic-beverages|wines|beers|spirits)\b/.test(C.tags)) fl('red', 'Contains alcohol: no safe amount in pregnancy', 'ACOG');
     if (anyIng(HIGH_MERCURY)) fl('red', 'High-mercury fish: avoid in pregnancy', 'ACOG');
-    else if (anyIng(ALBACORE)) fl('amber', 'Albacore tuna: limit to 6 oz/week', 'ACOG');
-    if (anyIng(RAW)) fl('red', 'Raw / unpasteurized: listeria risk', 'ACOG');
-    if (anyIng(DELI)) fl('amber', 'Deli/hot-dog type meat: heat until steaming', 'ACOG');
-    if (/caffeine/.test(C.txt) || /coffees|teas|energy-drinks|colas/.test(C.tags) || (C.beverage && /cola/.test(C.txt))) fl('amber', 'Contains caffeine: keep total under 200 mg/day', 'ACOG');
-    else if (anyIng(/coffee|espresso|matcha|guarana|cocoa|chocolate/)) fl('amber', 'May contain some caffeine (coffee/tea/cocoa)', 'ACOG');
-    if (anyIng(SWEETENERS)) fl('amber', 'Artificial sweetener: ask your provider', 'Johns Hopkins');
-    if ((added != null && added >= (C.beverage ? 5 : 15))) fl('amber', C.beverage ? 'Sugar-sweetened drink: linked to lower fecundability' : 'High added sugar', C.beverage ? 'Hatch et al. 2018' : 'ACOG');
+    else if (anyIng(ALBACORE)) fl('amber', 'Albacore tuna: limit to 6 oz/week', 'ACOG', 'Albacore: limit');
+    if (anyIng(RAW)) fl('red', 'Raw / unpasteurized: listeria risk', 'ACOG', 'Raw / unpasteurized');
+    if (anyIng(DELI)) fl('amber', 'Deli/hot-dog type meat: heat until steaming', 'ACOG', 'Deli meat: heat it');
+    if (/caffeine/.test(C.txt) || /coffees|teas|energy-drinks|colas/.test(C.tags) || (C.beverage && /cola/.test(C.txt))) fl('amber', 'Contains caffeine: keep total under 200 mg/day', 'ACOG', 'Caffeine');
+    else if (anyIng(/coffee|espresso|matcha|guarana|cocoa|chocolate/)) fl('amber', 'May contain some caffeine (coffee/tea/cocoa)', 'ACOG', 'Some caffeine');
+    if (anyIng(SWEETENERS)) fl('amber', 'Artificial sweetener: ask your provider', 'Johns Hopkins', 'Sweetener');
+    if ((added != null && added >= (C.beverage ? 5 : 15))) fl('amber', C.beverage ? 'Sugar-sweetened drink: linked to lower fecundability' : 'High added sugar', C.beverage ? 'Hatch et al. 2018' : 'ACOG', C.beverage ? 'Sugary drink' : 'Added sugar');
     if (anyIng(HYDRO)) fl('red', 'Trans fat: linked to ovulatory infertility', 'Chavarro et al. 2007');
     if (product._whole ? FOLATE.test(norm(product.product_name)) : (anyIng(/folic acid/) || shareOf(FOLATE) >= 30)) fl('green', 'Natural source of folate', 'ACOG');
     if (anyIng(OMEGA3_SAFE) && !anyIng(HIGH_MERCURY)) fl('green', 'Low-mercury omega-3 fish (cook fully)', 'ACOG');
@@ -136,6 +140,11 @@
       up: reasons.filter(r => r.pts > 0).slice(0, 3), down: reasons.filter(r => r.pts < 0).slice(0, 3), pregnancy: preg,
     };
   }
+  const CHIPS = [[/sugary drink|added sugar/i, 'Added sugar'], [/ultra-processed/i, 'Ultra-processed'], [/^processed|culinary/i, 'Processed'], [/high-fructose/i, 'Corn syrup'], [/sweetener/i, 'Sweetener'],
+    [/hydrogenated/i, 'Trans fat'], [/seed oil/i, 'Seed oil'], [/palm/i, 'Palm oil'], [/saturated/i, 'Sat. fat'], [/emulsifier/i, 'Emulsifiers'], [/colou?r/i, 'Coloring'], [/preserv/i, 'Preservatives'],
+    [/processed meat/i, 'Processed meat'], [/alcohol/i, 'Alcohol'], [/flavors/i, 'Flavorings'], [/sodium/i, 'Salty'], [/fiber/i, 'Fiber'], [/protein/i, 'Protein'], [/staple|longevity foods/i, 'Longevity food'],
+    [/sometimes/i, 'Sometimes food'], [/organic/i, 'Organic'], [/clean/i, 'Clean label'], [/polyphenol/i, 'Polyphenols']];
+  function chipOf(l) { for (const [re, c] of CHIPS) if (re.test(l)) return c; return l.split('·')[0].trim(); }
   const api = { score };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.XRayScore = api;
 })(typeof self !== 'undefined' ? self : this);
