@@ -435,10 +435,17 @@
   }
   async function offSearch(q) {
     const u = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=30&langs=en&fields=code,product_name,product_name_en,brands,image_front_small_url,unique_scans_n`;
-    let r; try { r = await fetch(u); } catch (e) { r = null; }
-    if (!r || !r.ok) { await new Promise(res => setTimeout(res, 700)); r = await fetch(u); }
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json();
+    // the search host sometimes 302s to an HTML page; retry a few times until JSON comes back
+    let j = null, err = null;
+    for (let a = 0; a < 4 && !j; a++) {
+      if (a) await new Promise(res => setTimeout(res, 450 * a));
+      try {
+        const r = await fetch(u, { credentials: 'omit', cache: a ? 'no-store' : 'default' });
+        if (!r.ok || r.redirected) throw new Error('HTTP ' + r.status);
+        j = JSON.parse(await r.text());
+      } catch (e) { err = e; j = null; }
+    }
+    if (!j) throw err || new Error('search failed');
     const hits = (j.hits || []).filter(h => h.code && (h.product_name || h.product_name_en))
       .map((h, i) => ({ h, k: i * 0.45 - Math.log2(1 + (h.unique_scans_n || 0)) * 1.1 - (h.image_front_small_url ? 2.5 : 0) }))
       .sort((a, b) => a.k - b.k).map(x => x.h);
