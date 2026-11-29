@@ -14,7 +14,7 @@
   const HYDRO = /hydrogenated|shortening|e471.*hydro/;
   const SEED_OIL = /\b(soybean|soya|corn|cottonseed|canola|rapeseed|sunflower|safflower|grapeseed|rice bran|vegetable)\b[^,()]{0,12}\boil|\bvegetable fat/;
   const PALM = /\bpalm (oil|kernel|fat)|palmolein/;
-  const EMULS = { e466: 'Carboxymethylcellulose', e433: 'Polysorbate 80', e407: 'Carrageenan', e407a: 'Carrageenan', e471: 'Mono- & diglycerides', e472e: 'DATEM', e481: 'Sodium stearoyl lactylate', e415: 'Xanthan gum', e412: 'Guar gum', e322: 'Lecithin', e476: 'PGPR' };
+  const EMULS = { e466: 'Carboxymethylcellulose', e433: 'Polysorbate 80', e407: 'Carrageenan', e407a: 'Carrageenan', e471: 'Mono- and diglycerides', e472e: 'DATEM', e481: 'Sodium stearoyl lactylate', e415: 'Xanthan gum', e412: 'Guar gum', e322: 'Lecithin', e476: 'PGPR' };
   const EMULS_TXT = /carboxymethyl|cellulose gum|polysorbate|carrageenan|mono-? ?and diglycerides|monoglycerides|datem|stearoyl lactylate|xanthan|guar gum|gellan|cellulose gum|lecithin|pgpr|polyglycerol/;
   const COLORS = /\b(red|yellow|blue|green) ?(no\.? ?)?(40|5|6|1|2|3)\b|allura|tartrazine|sunset yellow|brilliant blue|titanium dioxide|caramel colou?r|e1(0[0-9]|1[0-9]|2[0-9]|3[0-9]|4[0-9]|50[a-d]|71)\b|e150/;
   const NITRITE = /(^|[^o])nitr[ia]te|e24[9]|e25[0-2]|cured|curing/; // [^o]: not thiamin mononitrate (vitamin B1 in enriched flour)
@@ -379,7 +379,7 @@
   const CK_NITR = /(^|[^o])nitr[ia]te/;
   const CK_NITR_E = /^e2(49|50|51|52)$/;
   const CK_PHO = /partially[- ]hydrogenated/;
-  const E_NAMES = { e102: 'Tartrazine (Yellow 5)', e110: 'Sunset Yellow (Yellow 6)', e129: 'Allura Red (Red 40)', e133: 'Brilliant Blue (Blue 1)', e132: 'Indigo carmine (Blue 2)', e127: 'Erythrosine (Red 3)', e171: 'Titanium dioxide', e950: 'Acesulfame K', e951: 'Aspartame', e955: 'Sucralose', e954: 'Saccharin', e961: 'Neotame', e322: 'Lecithin', e407: 'Carrageenan', e433: 'Polysorbate 80', e466: 'Cellulose gum', e471: 'Mono- & diglycerides', e472e: 'DATEM', e481: 'Sodium stearoyl lactylate', e476: 'PGPR', e250: 'Sodium nitrite', e251: 'Sodium nitrate', e252: 'Potassium nitrate', e249: 'Potassium nitrite' };
+  const E_NAMES = { e102: 'Tartrazine (Yellow 5)', e110: 'Sunset Yellow (Yellow 6)', e129: 'Allura Red (Red 40)', e133: 'Brilliant Blue (Blue 1)', e132: 'Indigo carmine (Blue 2)', e127: 'Erythrosine (Red 3)', e171: 'Titanium dioxide', e950: 'Acesulfame K', e951: 'Aspartame', e955: 'Sucralose', e954: 'Saccharin', e961: 'Neotame', e322: 'Lecithin', e407: 'Carrageenan', e433: 'Polysorbate 80', e466: 'Cellulose gum', e471: 'Mono- and diglycerides', e472e: 'DATEM', e481: 'Sodium stearoyl lactylate', e476: 'PGPR', e250: 'Sodium nitrite', e251: 'Sodium nitrate', e252: 'Potassium nitrate', e249: 'Potassium nitrite' };
   function checklist(product, est, sc) {
     sc = sc || score(product, est);
     const ingRaw = String(product.ingredients_text_en || product.ingredients_text || '');
@@ -420,8 +420,8 @@
       rows.push(ROW('sugar', 'Added sugar', g < 5, fmt(g) + ' g', whole ? 'A whole food. Nothing added.' : `${fmt(g)} g of added sugar ${per}, from the nutrition label.${sugIng.length ? (g > 0 ? ' Listed as: ' : ' Only a trace of ') + list(sugIng) + (g > 0 ? '.' : ' is listed.') : ''} The AHA suggests no more than 25 g a day for women and 36 g for men.`));
     } else if (sugIng.length) rows.push(ROW('sugar', 'Added sugar', false, 'Yes', `Listed: ${list(sugIng)}. This label doesn't give added-sugar grams, so we don't guess the amount.`));
     else rows.push(ROW('sugar', 'Added sugar', true, 'None', 'No sugars or syrups in the listed ingredients.'));
-    yesNo('sweet', 'Artificial sweeteners', hits(CK_SWEET).concat(codeHits(CK_SWEET_E)).filter((x, i, a) => a.indexOf(x) === i), l => `Listed: ${l}. The WHO advises against relying on non-sugar sweeteners for weight control (2023).`, 'No aspartame, sucralose, acesulfame K, saccharin or similar listed.');
-    yesNo('dyes', 'Artificial dyes', hits(CK_DYES).concat(codeHits(CK_DYE_E)).filter((x, i, a) => a.indexOf(x) === i), l => `Listed: ${l}.`, 'No synthetic food dyes (Red 40, Yellow 5, Blue 1 and so on) listed.');
+    yesNo('sweet', 'Artificial sweeteners', hits(CK_SWEET).concat(codeHits(CK_SWEET_E)).filter((x, i, a) => a.findIndex(y => y.toLowerCase().replace(/\s*&\s*/g, ' and ') === x.toLowerCase().replace(/\s*&\s*/g, ' and ')) === i), l => `Listed: ${l}. The WHO advises against relying on non-sugar sweeteners for weight control (2023).`, 'No aspartame, sucralose, acesulfame K, saccharin or similar listed.');
+    yesNo('dyes', 'Artificial dyes', hits(CK_DYES).concat(codeHits(CK_DYE_E)).filter((x, i, a) => a.findIndex(y => y.toLowerCase().replace(/\s*&\s*/g, ' and ') === x.toLowerCase().replace(/\s*&\s*/g, ' and ')) === i), l => `Listed: ${l}.`, 'No synthetic food dyes (Red 40, Yellow 5, Blue 1 and so on) listed.');
     // ultra-processed (NOVA 4): Open Food Facts value when present, else the same estimate the Longevity score uses
     const nova = whole ? 1 : sc.nova, fromOFF = !!(+product.nova_group) && !sc.novaGuessed;
     rows.push(nova === 4 ? ROW('upf', 'Ultra-processed', false, 'Yes', `NOVA 4${fromOFF ? ' in Open Food Facts' : ', estimated from the ingredients'}: made mostly from industrial ingredients and additives. Heavy ultra-processed food intake is linked to higher mortality (BMJ 2024 umbrella review).`)
@@ -432,8 +432,8 @@
     else if (t100 != null && t100 > 0.05) { const g = srvKnown ? t100 * srv / 100 : t100; rows.push(ROW('trans', 'Trans fat', g < 0.1, fmt(g) + ' g', `${fmt(g)} g of trans fat ${srvKnown ? 'per serving' : 'per 100 ' + unit}, from the nutrition label. No partially hydrogenated oil is listed, ${/\b(milk|cream|butter|cheese|whey|beef|pork|lamb|chicken|meat)\b/.test(ing) ? 'so it is likely the natural trans fat found in meat and dairy' : 'so it likely forms when the oils are refined or heated'}.`)); }
     else if (t100 != null) rows.push(ROW('trans', 'Trans fat', true, '0 g', '0 g on the nutrition label and no partially hydrogenated oil listed. US labels may round under 0.5 g down to 0.'));
     else rows.push(ROW('trans', 'Trans fat', true, 'No', whole ? 'A whole food. Nothing added.' : 'No partially hydrogenated oil listed. This label has no trans fat value.'));
-    yesNo('emul', 'Emulsifiers', hits(CK_EMUL).concat(codeHits(CK_EMUL_E)).filter((x, i, a) => a.indexOf(x) === i), l => `Listed: ${l}. Some emulsifiers (CMC, polysorbate 80) changed gut bacteria in mouse studies and a small human trial (Chassaing 2015, 2022). Lecithin is the mildest.`, 'No lecithin, mono- and diglycerides, polysorbates, carrageenan or cellulose gum listed.');
-    yesNo('nitr', 'Nitrites / nitrates', hits(CK_NITR).concat(codeHits(CK_NITR_E)).filter((x, i, a) => a.indexOf(x) === i), l => `Listed: ${l}. Processed meat with nitrites is classed as a Group 1 carcinogen (IARC).`, 'No sodium nitrite or nitrate listed.');
+    yesNo('emul', 'Emulsifiers', hits(CK_EMUL).concat(codeHits(CK_EMUL_E)).filter((x, i, a) => a.findIndex(y => y.toLowerCase().replace(/\s*&\s*/g, ' and ') === x.toLowerCase().replace(/\s*&\s*/g, ' and ')) === i), l => `Listed: ${l}. Some emulsifiers (CMC, polysorbate 80) changed gut bacteria in mouse studies and a small human trial (Chassaing 2015, 2022). Lecithin is the mildest.`, 'No lecithin, mono- and diglycerides, polysorbates, carrageenan or cellulose gum listed.');
+    yesNo('nitr', 'Nitrites / nitrates', hits(CK_NITR).concat(codeHits(CK_NITR_E)).filter((x, i, a) => a.findIndex(y => y.toLowerCase().replace(/\s*&\s*/g, ' and ') === x.toLowerCase().replace(/\s*&\s*/g, ' and ')) === i), l => `Listed: ${l}. Processed meat with nitrites is classed as a Group 1 carcinogen (IARC).`, 'No sodium nitrite or nitrate listed.');
     return rows;
   }
   const api = { score, macros: buildMacros, macroBandOf, checklist };
