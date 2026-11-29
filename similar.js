@@ -39,6 +39,8 @@
     }
     return { similar, broad };
   }
+  // only real brands: no unbranded or generic records as examples or swaps
+  const realBrand = h => { const b = brandOf(h.brands); return !!b && b.length > 1 && !/^(unknown|generic|no brand|none|n\/?a|store brand|private label|(soft|chewy|crunchy|original|organic|natural|classic|gluten.free|vegan|healthy|protein|snacks?|bars?|cereals?|granola|fresh|simple|pure|real|sweet|salty|plain|whole grain)( (and|&) \w+)?)$/i.test(b) && !/[^\x00-\x7F]{3,}/.test(b); };
   const okName = h => { const n = h.product_name_en || h.product_name; return n && /[A-Za-z]{3}/.test(n) && n.length < 90; };
 
   // fetch the full product and score it exactly like a scan would
@@ -88,12 +90,12 @@
     if (!similar) return { similar: [], swaps: [], tag: null };
     const seen = new Set([me]); const keyOf = h => (brandOf(h.brands) + '|' + (h.product_name_en || h.product_name || '')).toLowerCase().replace(/[^a-z0-9|]/g, '');
     const seenName = new Set([keyOf({ brands: product.brands, product_name: product.product_name })]);
-    const brandCt = {}; const pick = (hits, n, perBrand) => { const r = []; for (const h of hits) { const k = normCode(h.code); if (seen.has(k) || !okName(h) || !(h.ingredients_n > 0)) continue; const nk = keyOf(h); if (seenName.has(nk)) continue; const bk = brandOf(h.brands).toLowerCase(); const lim = perBrand || 2; if (bk && (brandCt[bk + n] || 0) >= lim) continue; brandCt[bk + n] = (brandCt[bk + n] || 0) + 1; seen.add(k); seenName.add(nk); r.push(h); if (r.length >= n) break; } return r; };
+    const brandCt = {}; const pick = (hits, n, perBrand) => { const r = []; for (const h of hits) { const k = normCode(h.code); if (seen.has(k) || !okName(h) || !(h.ingredients_n > 0) || !realBrand(h)) continue; const nk = keyOf(h); if (seenName.has(nk)) continue; const bk = brandOf(h.brands).toLowerCase(); const lim = perBrand || 2; if (bk && (brandCt[bk + n] || 0) >= lim) continue; brandCt[bk + n] = (brandCt[bk + n] || 0) + 1; seen.add(k); seenName.add(nk); r.push(h); if (r.length >= n) break; } return r; };
     // similar: the most-scanned products in the specific category
     const simHits = pick((await search(`${similar.field}:"${esc(similar.tag)}"${US}`, 40, '-unique_scans_n')).hits, 9, 2);
     // swaps: better-graded candidates, from the specific then the broader category
     const better = ' AND (nutriscore_grade:a OR nutriscore_grade:b OR nutriscore_grade:c) AND NOT nova_group:4';
-    const swapSrc = [`${similar.field}:"${esc(similar.tag)}"${US}${better}`]; if (broad) swapSrc.push(`${broad.field}:"${esc(broad.tag)}"${US}${better}`);
+    const swapSrc = [`${similar.field}:"${esc(similar.tag)}"${US}${better}`]; if (broad && !deps.strict) swapSrc.push(`${broad.field}:"${esc(broad.tag)}"${US}${better}`);
     let swapHits = []; for (const q of swapSrc) { swapHits = swapHits.concat(pick((await search(q, 40, '-unique_scans_n')).hits, 8, 1)); }
     const evalList = async hits => (await pool(hits, h => evaluate(h.code, XRay, XRayScore), 4)).filter(Boolean);
     const [sim, swp] = await Promise.all([evalList(simHits.slice(0, 8)), evalList(swapHits.slice(0, 12))]);

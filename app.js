@@ -374,7 +374,7 @@
   // ---------- similar products + healthier swaps ----------
   const FOOD_GROUPS = [['salmon', 'sardines', 'tuna', 'swordfish', 'eggs', 'chicken', 'beef', 'yogurt'], ['blueberries', 'strawberries', 'raspberries', 'apple', 'banana', 'avocado'], ['broccoli', 'spinach', 'kale', 'cauliflower', 'brussels', 'sweetpotato', 'mushrooms', 'tomato', 'garlic', 'kimchi'], ['lentils', 'chickpeas', 'blackbeans', 'quinoa', 'oats', 'rice'], ['almonds', 'walnuts', 'chia', 'evoo', 'darkchoc']];
   let swapsJson = null, simSeq = 0;
-  const loadSwapsJson = () => swapsJson || (swapsJson = fetch('lib/swaps.json?v=9.0').then(r => r.json()).catch(() => ({})));
+  const loadSwapsJson = () => swapsJson || (swapsJson = fetch('lib/swaps.json?v=11.0').then(r => r.json()).catch(() => ({})));
   function sbadge(s) { const [n, c] = bandOf(s), T = tone(c); const b = document.createElement('span'); b.className = 'sbadge'; b.style.setProperty('--c', T.c); b.style.setProperty('--s', T.s); b.innerHTML = '<b></b><i></i>'; b.querySelector('b').textContent = s; b.querySelector('i').textContent = n; return b; }
   function thumbEl(it) {
     const th = document.createElement('span'); th.className = 'th';
@@ -435,7 +435,7 @@
         const lib = cur.opt && cur.opt.lib; const sj = lib ? await loadSwapsJson() : null; const ent = sj && sj[lib.key];
         if (ent) {
           const items = ent.items.map(x => Object.assign({}, x));
-          data = { cur: curM, similar: items.filter(x => x.kind === 'sim').slice(0, 6), pool: items.filter(x => x.kind === 'swap'), ready: true, src: 'Real Open Food Facts products · scored with the same rubric · hand-checked list' };
+          data = { cur: curM, similar: items.filter(x => x.kind === 'sim').slice(0, 6), pool: items.filter(x => x.kind === 'swap'), ready: true, src: 'Real Open Food Facts products · scored with the same rubric' };
         } else {
           $('simCard').hidden = false; $('simRow').innerHTML = '<p class="simload">Finding similar products…</p>';
           const r = await XRaySimilar.build(p, curM, XRayProfile.get().goal, { XRay, XRayScore });
@@ -809,7 +809,7 @@
   // ---------- wiring ----------
   $('scanBtn').addEventListener('click', startScan);
   // ---------- home carousel (v5 photoreal library) + all-X-rays strip ----------
-  const CAROUSEL = ['pringles', 'yogurt', 'doritos', 'salmon', 'bbq', 'blueberries', 'coke', 'eggs', 'nutella', 'oats', 'redbull', 'almonds', 'oreo', 'ranch'];
+  const CAROUSEL = ['pringles', 'chobani-zero', 'doritos', 'olipop-strawberry-vanilla', 'quest-cookies', 'pepsi', 'siete-nacho', 'nutella', 'oikos-pro', 'cheetos', 'tj-joes-os', 'redbull', 'daves-epic', 'reeses', 'bbq', 'halo-top', 'wonderful-pistachios', 'tj-orange-chicken', 'oreo', 'raos-marinara', 'magic-spoon-cocoa', 'cheerios'];
   function bandOf(s) { return s >= 80 ? ['Thrive', '#30d158'] : s >= 60 ? ['Good', '#a3d930'] : s >= 40 ? ['Okay', '#ffd60a'] : s >= 20 ? ['Limit', '#ff9f0a'] : ['Avoid', '#ff453a']; }
   function macroBandPair(s) { return s >= 80 ? ['Excellent', '#30d158'] : s >= 60 ? ['Good', '#a3d930'] : s >= 40 ? ['Okay', '#ffd60a'] : s >= 20 ? ['Fair', '#ff9f0a'] : ['Poor', '#ff453a']; }
   function openLib(e) { if (e.codes && e.codes[0]) lookup(e.codes[0]); else if (e.foods && e.foods[0]) openFood(e.foods[0]); }
@@ -831,7 +831,7 @@
         if (!el) {
           el = document.createElement('article'); el.className = 'cslide'; el.dataset.k = k;
           el.innerHTML = '<button type="button" class="cimg press"><img alt="" width="780" height="679" draggable="false"></button><div class="cfoot"><div class="cmeta"><span class="cname"></span><span class="cchips"></span></div><span class="cbadges"><span class="cbadge"><b></b><i>Longevity</i></span><span class="cbadge nbadge"><b></b><i>Macros</i></span></span></div>';
-          const im = el.querySelector('img'); im.dataset.src = `lib/hero-${k}.webp?v=10`; wireImg(im);
+          const im = el.querySelector('img'); im.dataset.src = `lib/hero-${k}.webp?v=11`; wireImg(im);
           el.querySelector('.cimg').setAttribute('aria-label', 'Open the ' + (e.name || k) + ' X-ray');
           el.querySelector('.cname').textContent = e.name || k;
           strip.appendChild(el);
@@ -850,8 +850,8 @@
       // the rest of the library, in the all-X-rays strip
       const list = $('popularList'); list.innerHTML = '';
       CAROUSEL.concat(Object.keys(lib).filter(k => !CAROUSEL.includes(k))).forEach(k => {
-        const e = lib[k]; if (!e) return; const b = document.createElement('button'); b.className = 'pcard press'; b.type = 'button';
-        b.innerHTML = '<img loading="lazy" decoding="async" width="116" height="116" alt="" src="lib/t-' + k + '.webp?v=10"><span></span>';
+        const e = lib[k]; if (!e || e.hide) return; const b = document.createElement('button'); b.className = 'pcard press'; b.type = 'button';
+        b.innerHTML = '<img loading="lazy" decoding="async" width="116" height="116" alt="" src="lib/t-' + k + '.webp?v=11"><span></span>';
         b.querySelector('span').textContent = e.name || k; b.addEventListener('click', () => openLib(e)); list.appendChild(b);
       });
       $('popularGroup').hidden = false;

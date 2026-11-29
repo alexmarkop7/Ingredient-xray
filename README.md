@@ -10,6 +10,10 @@ The repo and URL keep the old name, Ingredient-xray.
 - `p/<key>/` holds one static page per library product. Each has its own preview picture (`og/<key>.jpg`, 1200×630) and redirects into the app. Shares from the app use these pages.
 - `s=share` (from the Share button), `s=series` (from the daily posts) and `s=link` (default) mark arrivals from a link.
 
+## Product library
+
+`lib/lib.json` lists the real branded products shown on the home screen and in All X-rays (Whole Foods, Trader Joe's, Target, Costco and national brands), each with an Open Food Facts barcode. Entries with a studio picture have a photoreal poster; entries flagged `fb` use the app's standard generic X-ray built from the product's own Open Food Facts record. Entries flagged `hide` (plain whole foods such as yogurt or salmon) keep their picture for Fresh foods results but never appear as examples. Swaps and similar products only suggest products that have a real brand.
+
 ## Analytics
 
 `analytics.js` counts six moments and nothing else: `first_open`, `setup_done`, `setup_skipped`, `first_result`, `share_tap` and `shared_link_open`. No cookies, no IDs, nothing about the food or the person. It only adds +1 to a public anonymous counter on the free [Abacus](https://abacus.jasoncameron.dev) counting API, which needs no account. Counting is off on localhost, with `?nostats` and when the browser sends Do Not Track or Global Privacy Control. See the totals at [stats.html](stats.html).

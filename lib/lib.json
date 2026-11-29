@@ -1576,7 +1576,8 @@
 "kind": "up",
 "pri": 40
 }
-]
+],
+"hide": true
 },
 "salmon": {
 "codes": [],
@@ -1653,7 +1654,8 @@
 "kind": "up",
 "pri": 40
 }
-]
+],
+"hide": true
 },
 "eggs": {
 "codes": [],
@@ -1724,7 +1726,8 @@
 "kind": "up",
 "pri": 40
 }
-]
+],
+"hide": true
 },
 "blueberries": {
 "codes": [],
@@ -1803,7 +1806,8 @@
 "kind": "up",
 "pri": 44
 }
-]
+],
+"hide": true
 },
 "oats": {
 "codes": [],
@@ -1908,7 +1912,8 @@
 "kind": "up",
 "pri": 40
 }
-]
+],
+"hide": true
 },
 "almonds": {
 "codes": [],
@@ -2007,7 +2012,8 @@
 "kind": "up",
 "pri": 40
 }
-]
+],
+"hide": true
 },
 "quest-cookies": {
 "codes": [
@@ -2153,7 +2159,8 @@
 "pri": 70
 }
 ],
-"series": 1
+"series": 1,
+"store": "Trader Joe's"
 },
 "fairlife-shake": {
 "codes": [
@@ -2429,7 +2436,8 @@
 "pri": 70
 }
 ],
-"series": 1
+"series": 1,
+"store": "Costco"
 },
 "premier-vanilla": {
 "codes": [
@@ -2565,7 +2573,8 @@
 "pri": 76
 }
 ],
-"series": 1
+"series": 1,
+"store": "Trader Joe's"
 },
 "tj-dc-pb-cups": {
 "codes": [
@@ -2635,7 +2644,8 @@
 "pri": 74
 }
 ],
-"series": 1
+"series": 1,
+"store": "Trader Joe's"
 },
 "tj-joes-os": {
 "codes": [
@@ -2731,7 +2741,8 @@
 "pri": 28
 }
 ],
-"series": 1
+"series": 1,
+"store": "Trader Joe's"
 },
 "chobani-zero": {
 "codes": [
@@ -3383,7 +3394,8 @@
 "pri": 28
 }
 ],
-"series": 2
+"series": 2,
+"store": "Target"
 },
 "365-protein-waffles": {
 "codes": [
@@ -3467,7 +3479,8 @@
 "pri": 28
 }
 ],
-"series": 2
+"series": 2,
+"store": "Whole Foods"
 },
 "365-hummus": {
 "codes": [
@@ -3551,7 +3564,8 @@
 "pri": 28
 }
 ],
-"series": 2
+"series": 2,
+"store": "Whole Foods"
 },
 "siete-nacho": {
 "codes": [
@@ -3609,7 +3623,7 @@
 ],
 "top": 474,
 "v": 1,
-"score": 75,
+"score": 74,
 "macro": 59,
 "mBand": {
 "name": "Okay",
@@ -4310,5 +4324,875 @@
 }
 ],
 "series": 3
+},
+"fage-cherry": {
+"codes": [
+"0689544081531"
+],
+"name": "Fage Nonfat Greek Yogurt with Cherry",
+"fb": true,
+"store": "Target / Whole Foods",
+"score": 28,
+"macro": 70,
+"mBand": {
+"name": "Good",
+"color": "#a3d930"
+},
+"mChips": [
+{
+"key": "hp",
+"label": "High protein",
+"kind": "up",
+"pri": 80
+},
+{
+"key": "ln",
+"label": "Low sodium",
+"kind": "up",
+"pri": 46
+},
+{
+"key": "lsat",
+"label": "Low sat fat",
+"kind": "up",
+"pri": 44
+},
+{
+"key": "notrans",
+"label": "No trans fat",
+"kind": "up",
+"pri": 28
+}
+]
+},
+"silk-soy": {
+"codes": [
+"0025293600379"
+],
+"name": "Silk Original Soymilk",
+"fb": true,
+"store": "Target",
+"score": 16,
+"macro": 65,
+"mBand": {
+"name": "Good",
+"color": "#a3d930"
+},
+"mChips": [
+{
+"key": "gp",
+"label": "Good source of protein",
+"kind": "up",
+"pri": 58
+},
+{
+"key": "ln",
+"label": "Low sodium",
+"kind": "up",
+"pri": 46
+},
+{
+"key": "lsat",
+"label": "Low sat fat",
+"kind": "up",
+"pri": 44
+},
+{
+"key": "notrans",
+"label": "No trans fat",
+"kind": "up",
+"pri": 28
+}
+]
+},
+"oatly-oatmilk": {
+"codes": [
+"0190646630089"
+],
+"name": "Oatly Full Fat Oatmilk",
+"fb": true,
+"store": "Whole Foods / Target",
+"score": 41,
+"macro": 54,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "ln",
+"label": "Low sodium",
+"kind": "up",
+"pri": 46
+},
+{
+"key": "lsat",
+"label": "Low sat fat",
+"kind": "up",
+"pri": 44
+},
+{
+"key": "ls",
+"label": "Low sugar",
+"kind": "up",
+"pri": 40
+}
+]
+},
+"celsius-oasis": {
+"codes": [
+"0889392000900"
+],
+"name": "Celsius Oasis Vibe",
+"fb": true,
+"store": "Target / Costco",
+"score": 15,
+"macro": 52,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "lc",
+"label": "Low calorie",
+"kind": "up",
+"pri": 62
+},
+{
+"key": "lsat",
+"label": "Low sat fat",
+"kind": "up",
+"pri": 44
+},
+{
+"key": "ls",
+"label": "Low sugar",
+"kind": "up",
+"pri": 40
+}
+]
+},
+"pepsi": {
+"codes": [
+"0012000002304"
+],
+"name": "Pepsi",
+"fb": true,
+"store": "Target",
+"score": 4,
+"macro": 15,
+"mBand": {
+"name": "Poor",
+"color": "#ff453a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+}
+]
+},
+"starbucks-frap": {
+"codes": [
+"0012000101144"
+],
+"name": "Starbucks Frappuccino Vanilla",
+"fb": true,
+"store": "Target",
+"score": 18,
+"macro": 49,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+},
+{
+"key": "gp",
+"label": "Good source of protein",
+"kind": "up",
+"pri": 58
+}
+]
+},
+"simply-orange": {
+"codes": [
+"0025000100000"
+],
+"name": "Simply Orange Juice (Pulp Free)",
+"fb": true,
+"store": "Target",
+"score": 76,
+"macro": 55,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+}
+]
+},
+"digiorno-4cheese": {
+"codes": [
+"0071921483531"
+],
+"name": "DiGiorno Pizzeria Four Cheese Pizza",
+"fb": true,
+"store": "Target",
+"score": 48,
+"macro": 51,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hp",
+"label": "High protein",
+"kind": "up",
+"pri": 80
+},
+{
+"key": "hn",
+"label": "High sodium",
+"kind": "down",
+"pri": 76
+},
+{
+"key": "hsat",
+"label": "High sat fat",
+"kind": "down",
+"pri": 74
+}
+]
+},
+"hot-pockets": {
+"codes": [
+"0043695000115"
+],
+"name": "Hot Pockets Pepperoni Pizza",
+"fb": true,
+"store": "Target",
+"score": 5,
+"macro": 48,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hp",
+"label": "High protein",
+"kind": "up",
+"pri": 80
+},
+{
+"key": "hn",
+"label": "High sodium",
+"kind": "down",
+"pri": 76
+},
+{
+"key": "hsat",
+"label": "High sat fat",
+"kind": "down",
+"pri": 74
+}
+]
+},
+"tj-cauli-gnocchi": {
+"codes": [
+"00615242"
+],
+"name": "Trader Joe's Cauliflower Gnocchi",
+"fb": true,
+"store": "Trader Joe's",
+"score": 74,
+"macro": 56,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hn",
+"label": "High sodium",
+"kind": "down",
+"pri": 76
+},
+{
+"key": "hf",
+"label": "High fiber",
+"kind": "up",
+"pri": 70
+}
+]
+},
+"reeses": {
+"codes": [
+"03444009"
+],
+"name": "Reese's Peanut Butter Cups",
+"fb": true,
+"store": "Target",
+"score": 6,
+"macro": 27,
+"mBand": {
+"name": "Fair",
+"color": "#ff9f0a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+},
+{
+"key": "hsat",
+"label": "High sat fat",
+"kind": "down",
+"pri": 74
+}
+]
+},
+"sour-patch": {
+"codes": [
+"0070462098501"
+],
+"name": "Sour Patch Kids",
+"fb": true,
+"store": "Target",
+"score": 6,
+"macro": 15,
+"mBand": {
+"name": "Poor",
+"color": "#ff453a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+}
+]
+},
+"snickers": {
+"codes": [
+"0040000524311"
+],
+"name": "Snickers",
+"fb": true,
+"store": "Target",
+"score": 6,
+"macro": 23,
+"mBand": {
+"name": "Fair",
+"color": "#ff9f0a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+},
+{
+"key": "hsat",
+"label": "High sat fat",
+"kind": "down",
+"pri": 74
+}
+]
+},
+"365-wheat-bread": {
+"codes": [
+"0099482449605"
+],
+"name": "365 Whole Wheat Sandwich Bread",
+"fb": true,
+"store": "Whole Foods",
+"score": 27,
+"macro": 66,
+"mBand": {
+"name": "Good",
+"color": "#a3d930"
+},
+"mChips": [
+{
+"key": "hf",
+"label": "High fiber",
+"kind": "up",
+"pri": 70
+},
+{
+"key": "gp",
+"label": "Good source of protein",
+"kind": "up",
+"pri": 58
+},
+{
+"key": "lsat",
+"label": "Low sat fat",
+"kind": "up",
+"pri": 44
+},
+{
+"key": "ls",
+"label": "Low sugar",
+"kind": "up",
+"pri": 40
+},
+{
+"key": "notrans",
+"label": "No trans fat",
+"kind": "up",
+"pri": 28
+}
+]
+},
+"annies-ketchup": {
+"codes": [
+"0092325222250"
+],
+"name": "Annie's Organic Ketchup",
+"fb": true,
+"store": "Whole Foods",
+"score": 37,
+"macro": 10,
+"mBand": {
+"name": "Poor",
+"color": "#ff453a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+},
+{
+"key": "hn",
+"label": "High sodium",
+"kind": "down",
+"pri": 76
+}
+]
+},
+"haagen-vanilla": {
+"codes": [
+"0074570009008"
+],
+"name": "H\u00e4agen-Dazs Vanilla Ice Cream",
+"fb": true,
+"store": "Target",
+"score": 25,
+"macro": 31,
+"mBand": {
+"name": "Fair",
+"color": "#ff9f0a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+},
+{
+"key": "hsat",
+"label": "High sat fat",
+"kind": "down",
+"pri": 74
+}
+]
+},
+"welchs-fruit-snacks": {
+"codes": [
+"0034856840626"
+],
+"name": "Welch's Fruit Snacks Berries 'n Cherries",
+"fb": true,
+"store": "Costco / Target",
+"score": 7,
+"macro": 31,
+"mBand": {
+"name": "Fair",
+"color": "#ff9f0a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+}
+]
+},
+"annies-cocoa-bunnies": {
+"codes": [
+"0013562002474"
+],
+"name": "Annie's Organic Cocoa Bunnies",
+"fb": true,
+"store": "Whole Foods",
+"score": 17,
+"macro": 47,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+}
+]
+},
+"lucky-charms": {
+"codes": [
+"0016000169678"
+],
+"name": "Lucky Charms",
+"fb": true,
+"store": "Target",
+"score": 9,
+"macro": 40,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+},
+{
+"key": "hn",
+"label": "High sodium",
+"kind": "down",
+"pri": 76
+}
+]
+},
+"honey-bunches": {
+"codes": [
+"0884912359162"
+],
+"name": "Honey Bunches of Oats with Almonds",
+"fb": true,
+"store": "Target",
+"score": 15,
+"macro": 49,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+}
+]
+},
+"kashi-blueberry": {
+"codes": [
+"0018627116158"
+],
+"name": "Kashi Organic Blueberry Clusters",
+"fb": true,
+"store": "Whole Foods",
+"score": 44,
+"macro": 58,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "gp",
+"label": "Good source of protein",
+"kind": "up",
+"pri": 58
+},
+{
+"key": "lsat",
+"label": "Low sat fat",
+"kind": "up",
+"pri": 44
+},
+{
+"key": "notrans",
+"label": "No trans fat",
+"kind": "up",
+"pri": 28
+}
+]
+},
+"kind-pb-dc": {
+"codes": [
+"0602652184031"
+],
+"name": "KIND Healthy Grains Peanut Butter Dark Chocolate",
+"fb": true,
+"store": "Target / Costco",
+"score": 18,
+"macro": 50,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+}
+]
+},
+"clif-choc-chip": {
+"codes": [
+"0722252660046"
+],
+"name": "Clif Chocolate Chip Energy Bar",
+"fb": true,
+"store": "Target",
+"score": 9,
+"macro": 51,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+},
+{
+"key": "hf",
+"label": "High fiber",
+"kind": "up",
+"pri": 70
+},
+{
+"key": "gp",
+"label": "Good source of protein",
+"kind": "up",
+"pri": 58
+}
+]
+},
+"wonderful-pistachios": {
+"codes": [
+"0014113911863"
+],
+"name": "Wonderful Roasted & Salted Pistachios",
+"fb": true,
+"store": "Costco / Target",
+"score": 92,
+"macro": 64,
+"mBand": {
+"name": "Good",
+"color": "#a3d930"
+},
+"mChips": [
+{
+"key": "hf",
+"label": "High fiber",
+"kind": "up",
+"pri": 70
+},
+{
+"key": "gp",
+"label": "Good source of protein",
+"kind": "up",
+"pri": 58
+},
+{
+"key": "notrans",
+"label": "No trans fat",
+"kind": "up",
+"pri": 28
+}
+]
+},
+"skinnypop": {
+"codes": [
+"0816925020272"
+],
+"name": "SkinnyPop Popcorn",
+"fb": true,
+"store": "Target / Whole Foods",
+"score": 61,
+"macro": 60,
+"mBand": {
+"name": "Good",
+"color": "#a3d930"
+},
+"mChips": [
+{
+"key": "hf",
+"label": "High fiber",
+"kind": "up",
+"pri": 70
+},
+{
+"key": "ls",
+"label": "Low sugar",
+"kind": "up",
+"pri": 40
+},
+{
+"key": "notrans",
+"label": "No trans fat",
+"kind": "up",
+"pri": 28
+}
+]
+},
+"cheetos": {
+"codes": [
+"0028400314091"
+],
+"name": "Cheetos Crunchy",
+"fb": true,
+"store": "Target",
+"score": 15,
+"macro": 49,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hn",
+"label": "High sodium",
+"kind": "down",
+"pri": 76
+}
+]
+},
+"gg-pita-crackers": {
+"codes": [
+"0085239113615"
+],
+"name": "Good & Gather Sea Salt Pita Crackers",
+"fb": true,
+"store": "Target",
+"score": 52,
+"macro": 60,
+"mBand": {
+"name": "Good",
+"color": "#a3d930"
+},
+"mChips": [
+{
+"key": "lsat",
+"label": "Low sat fat",
+"kind": "up",
+"pri": 44
+},
+{
+"key": "ls",
+"label": "Low sugar",
+"kind": "up",
+"pri": 40
+},
+{
+"key": "notrans",
+"label": "No trans fat",
+"kind": "up",
+"pri": 28
+}
+]
+},
+"popchips-bbq": {
+"codes": [
+"0082666722007"
+],
+"name": "popchips BBQ",
+"fb": true,
+"store": "Target",
+"score": 33,
+"macro": 50,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hn",
+"label": "High sodium",
+"kind": "down",
+"pri": 76
+}
+]
+},
+"applegate-turkey": {
+"codes": [
+"0025317205795"
+],
+"name": "Applegate Smoked Turkey Breast",
+"fb": true,
+"store": "Whole Foods",
+"score": 54,
+"macro": 69,
+"mBand": {
+"name": "Good",
+"color": "#a3d930"
+},
+"mChips": [
+{
+"key": "hp",
+"label": "High protein",
+"kind": "up",
+"pri": 80
+}
+]
+},
+"nv-oats-honey": {
+"codes": [
+"0016000431010"
+],
+"name": "Nature Valley Crunchy Oats 'n Honey",
+"fb": true,
+"store": "Target",
+"score": 12,
+"macro": 46,
+"mBand": {
+"name": "Okay",
+"color": "#ffd60a"
+},
+"mChips": [
+{
+"key": "hs",
+"label": "High sugar",
+"kind": "down",
+"pri": 86
+}
+]
 }
 }

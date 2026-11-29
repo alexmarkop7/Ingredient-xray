@@ -1,7 +1,7 @@
 /* X-Ray Eats service worker (v10): makes the app installable and opens instantly after the first visit.
    Network first for everything on this site, falling back to the cached copy when offline. Other sites (Open Food Facts) are never cached here. */
-const VERSION = 'xray-eats-v10.0.0';
-const SHELL = ['./', 'index.html', 'styles.css?v=10.0.0', 'analytics.js?v=10.0.0', 'estimator.js?v=10.0.0', 'label.js?v=10.0.0', 'score.js?v=10.0.0', 'profile.js?v=10.0.0', 'foods.js?v=10.0.0', 'similar.js?v=10.0.0', 'render.js?v=10.0.0', 'app.js?v=10.0.0', 'fredoka.woff2', 'favicon.svg?v=10', 'manifest.webmanifest?v=10', 'icons/icon-192.png?v=10', 'icons/lockup.svg?v=10', 'lib/lib.json?v=8.0', 'lib/hero-pringles.webp?v=10'];
+const VERSION = 'xray-eats-v11.0.0';
+const SHELL = ['./', 'index.html', 'styles.css?v=11.0.0', 'analytics.js?v=11.0.0', 'estimator.js?v=11.0.0', 'label.js?v=11.0.0', 'score.js?v=11.0.0', 'profile.js?v=11.0.0', 'foods.js?v=11.0.0', 'similar.js?v=11.0.0', 'render.js?v=11.0.0', 'app.js?v=11.0.0', 'fredoka.woff2', 'favicon.svg?v=10', 'manifest.webmanifest?v=10', 'icons/icon-192.png?v=10', 'icons/lockup.svg?v=10', 'lib/lib.json?v=8.0', 'lib/hero-pringles.webp?v=11'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

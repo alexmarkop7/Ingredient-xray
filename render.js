@@ -96,7 +96,7 @@
   const LIBV = '?v=5.0'; let libP = null, LIB = null, LIBIDX = null;
   const normCode = c => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
   function loadLib() {
-    if (!libP) libP = fetch('lib/lib.json?v=10.0').then(r => r.json()).then(j => {
+    if (!libP) libP = fetch('lib/lib.json?v=11.0').then(r => r.json()).then(j => {
       LIB = j; LIBIDX = {}; Object.keys(j).forEach(k => { j[k].key = k; (j[k].codes || []).forEach(c => { LIBIDX[normCode(c)] = j[k]; }); (j[k].foods || []).forEach(f => { LIBIDX['food:' + f] = j[k]; }); }); return j;
     }).catch(() => (LIB = {}, LIBIDX = {}, {}));
     return libP;
@@ -107,7 +107,7 @@
   async function prepare(opt) {
     loadImg(ICON);
     if (opt.lib === undefined) opt.lib = (opt.product && !opt.product._fromLabel) ? await libFor(opt.product.code) : null;
-    if (opt.lib) { const [im] = await Promise.all([loadImg(libSrc(opt.lib)), loadImg(ICON)]); if (im) return; opt.lib = null; }
+    if (opt.lib && !opt.lib.fb) { const [im] = await Promise.all([loadImg(libSrc(opt.lib)), loadImg(ICON)]); if (im) return; opt.lib = null; }
     await loadImg(ICON);
     if (!shellsP) shellsP = fetch(TEX + 'shells.json' + TV).then(r => r.json()).then(j => (SHELLS = j)).catch(() => (SHELLS = {}));
     await shellsP;
