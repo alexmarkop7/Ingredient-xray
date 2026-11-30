@@ -2,6 +2,17 @@
   'use strict';
   const $ = id => document.getElementById(id);
   let current = null, controls = null, busy = false, draft = null;
+  // ---------- iOS app (Capacitor) ----------
+  // Inside the App Store build the web files are bundled in the app (capacitor://localhost), so everything below
+  // that is "native only" is gated on NATIVE and the website behaves exactly as before.
+  const NATIVE = !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
+  if (NATIVE) document.documentElement.classList.add('native');
+  let capP = null;
+  function nativePlugin(name) {   // capacitor.js (bundled by `npm run build`) turns the native plugin headers into JS proxies
+    if (!NATIVE) return Promise.resolve(null);
+    if (!capP) capP = new Promise(res => { if (Capacitor.registerPlugin) return res(); const sc = document.createElement('script'); sc.src = 'capacitor.js'; sc.onload = () => res(); sc.onerror = () => res(); document.head.appendChild(sc); });
+    return capP.then(() => { try { return window.Capacitor.registerPlugin(name); } catch (e) { return null; } });
+  }
   const haptic = (ms) => { try { navigator.vibrate && navigator.vibrate(ms || 8); } catch (e) {} };
 
   // ---------- toast ----------
@@ -60,8 +71,27 @@
   }
 
   // ---------- camera ----------
+  // Native barcode scanner (Google ML Kit through @capacitor-mlkit/barcode-scanning). Returns true when it handled the scan,
+  // false when it isn't available so the caller can fall back to the web scanner.
+  async function nativeScan() {
+    const BS = await nativePlugin('BarcodeScanner'); if (!BS) return false;
+    try {
+      const sup = await BS.isSupported(); if (sup && sup.supported === false) return false;
+      let perm = await BS.checkPermissions();
+      if (perm.camera !== 'granted' && perm.camera !== 'limited') perm = await BS.requestPermissions();
+      if (perm.camera !== 'granted' && perm.camera !== 'limited') { setStatus('Camera access is off. Turn it on in Settings › X-Ray Eats › Camera, or type the code.', true, { label: 'Type code', fn: () => openSheet('typeSheet') }); return true; }
+    } catch (e) { return false; }
+    try {
+      const r = await BS.scan({ formats: ['EAN_13', 'UPC_A', 'EAN_8', 'UPC_E'] });
+      const b = r && r.barcodes && r.barcodes.find(x => validEAN(String(x.rawValue || x.displayValue || '').replace(/\D/g, '')));
+      if (b) onCode(b.rawValue || b.displayValue, 'camera');
+      else if (r && r.barcodes && r.barcodes.length) setStatus("That doesn't look like a food barcode. Try again?", true);
+    } catch (e) { if (!/cancel/i.test(String(e && (e.message || e)))) setStatus('Could not start the scanner: ' + ((e && e.message) || e), true, { label: 'Type code', fn: () => openSheet('typeSheet') }); }
+    return true;
+  }
   async function startScan() {
     haptic();
+    if (NATIVE && await nativeScan()) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus('Camera needs HTTPS. Type the barcode or use a photo instead.', true, { label: 'Type', fn: () => openSheet('typeSheet') }); return; }
     setStatus(''); $('scanner').hidden = false;
     const video = $('video');
@@ -120,10 +150,19 @@
   // ---------- lookup ----------
   const OFF_FIELDS = 'code,product_name,product_name_en,generic_name,brands,quantity,product_quantity,categories_tags,compared_to_category,packaging_tags,packaging,lang,lc,image_front_url,image_url,image_front_small_url,ingredients,ingredients_text,ingredients_text_en,nutriments,nutrition_data_per,ingredients_n,states_tags,nova_group,additives_tags,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags,serving_quantity,serving_size,nutrition_data_per';
   // the api/product proxy only exists on the local dev server; on GitHub Pages go straight to Open Food Facts
-  let proxyOK = /^(localhost|127\.|0\.0\.0\.0|192\.168\.|10\.)/.test(location.hostname) ? null : false; const cache = new Map();
+  let proxyOK = (NATIVE || !/^(localhost|127\.|0\.0\.0\.0|192\.168\.|10\.)/.test(location.hostname)) ? false : null; const cache = new Map();
+  // the whole built-in library ships inside the app (lib/products.json), so those products open with no internet at all
+  let bundledP = null;
+  const normC = c => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
+  function bundled(code) {
+    if (!bundledP) bundledP = fetch('lib/products.json?v=12.0').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+    return bundledP.then(m => m[normC(code)] || null);
+  }
   async function fetchProduct(code) {
     if (cache.has(code)) return cache.get(code);
     let j = null;
+    const bp = await bundled(code);
+    if (bp) { j = { status: 1, code: bp.code || code, product: JSON.parse(JSON.stringify(bp)) }; cache.set(code, j); return j; }
     if (proxyOK !== false) {
       try {
         const r = await fetch('api/product/' + code);
@@ -162,7 +201,7 @@
       await present(p, result, img);
       try { history.replaceState(null, '', '?code=' + p.code); } catch (e) {}
     } catch (e) {
-      console.error(e); setStatus('Lookup failed (' + (e.message || e) + '). Check your connection.', true);
+      console.error(e); setStatus(navigator.onLine === false ? "You're offline. Library items on Home still open; new barcodes need a connection." : 'Lookup failed (' + (e.message || e) + '). Check your connection.', true);
     } finally { busy = false; }
   }
   function openFood(id) {
@@ -572,7 +611,7 @@
     sl.onscroll = () => requestAnimationFrame(sync); sl.scrollLeft = (at || 0) * sl.clientWidth; sync();
     next.onclick = () => { haptic(); const i = idx(); if (i >= 3) finishOnboarding('setup_done'); else sl.scrollTo({ left: (i + 1) * sl.clientWidth, behavior: 'smooth' }); };
   }
-  function finishOnboarding(ev) { commitProfile(); $('onboard').hidden = true; if (ev) XRayStats.track(ev); $('setupCard').hidden = true; }
+  function finishOnboarding(ev) { lsSet('xray.ob.seen', '1'); commitProfile(); $('onboard').hidden = true; if (ev) XRayStats.track(ev); $('setupCard').hidden = true; }
   $('obSkip').addEventListener('click', () => { haptic(); finishOnboarding('setup_skipped'); });
   function openProfile() { draft = XRayProfile.get(); chipsInto($('profileSheet')); openSheet('profileSheet'); }
   $('profileOpen').addEventListener('click', openProfile);
@@ -879,6 +918,7 @@
   $('labelOpen').addEventListener('click', () => { openSheet('labelSheet'); XRayLabel.getWorker().catch(() => {}); });
   $('howOpen').addEventListener('click', () => openSheet('howSheet'));
   $('howOpen2').addEventListener('click', () => openSheet('howSheet'));
+  document.querySelectorAll('[data-about]').forEach(b => b.addEventListener('click', () => openSheet('aboutSheet')));
   $('backBtn').addEventListener('click', () => { haptic(); show('home'); try { history.replaceState(null, '', location.pathname); } catch (e) {} });
   $('manualForm').addEventListener('submit', e => { e.preventDefault(); lookup($('codeInput').value); });
   ['fileInput', 'fileInput2'].forEach(id => $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) decodeFile(f); e.target.value = ''; }));
@@ -913,7 +953,7 @@
     $('friendCard').hidden = !fromFriend;
     const wantSetup = !prof.done && !lsGet(SKIPKEY);
     $('setupCard').hidden = !wantSetup; if (wantSetup) renderSetupChips();
-    $('installCard').hidden = wantSetup || fromFriend || n < 2 || standalone() || !!lsGet(IKEY);
+    $('installCard').hidden = NATIVE || wantSetup || fromFriend || n < 2 || standalone() || !!lsGet(IKEY);
   }
   let quick = [];
   function renderSetupChips() {
@@ -953,7 +993,7 @@
   if (qs.get('food')) want = () => openFood(qs.get('food'));
   else if (qs.get('code')) want = () => { $('codeInput').value = qs.get('code'); lookup(qs.get('code')); };
   else if (pk) want = async () => { const e = /^\d+$/.test(pk) ? null : await libKey(pk); if (e) openLib(e); else if (/^\d{6,14}$/.test(pk)) lookup(pk); else openFood(pk); };
-  if (qs.get('onboard')) startOnboarding();   // the old intro, on request only
+  if (qs.get('onboard') || (NATIVE && !lsGet('xray.ob.seen') && !qs.get('code') && !qs.get('food'))) startOnboarding();   // the old intro, on request only
   if (qs.get('mode') === 'label') openSheet('labelSheet');
   if (want) want();
   if ('serviceWorker' in navigator && /^https:/.test(location.protocol) && !qs.has('nosw')) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

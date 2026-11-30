@@ -10,7 +10,10 @@
   const LKEY = 'xray.stats.v1';
   const qs = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(); } })();
   const local = typeof location !== 'undefined' && /^(localhost|127\.|0\.0\.0\.0|\[::1\]|192\.168\.|10\.)/.test(location.hostname);
-  const off = qs.has('nostats') || (local && !qs.has('stats')) || (typeof navigator !== 'undefined' && (navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true));
+  // The iOS app sends nothing, not even these anonymous counts (flip NATIVE_COUNTS to true to count app opens/scans too; then update the privacy policy and App Privacy answers).
+  const NATIVE_COUNTS = false;
+  const inApp = typeof window !== 'undefined' && !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  const off = (inApp && !NATIVE_COUNTS) || qs.has('nostats') || (local && !qs.has('stats')) || (typeof navigator !== 'undefined' && (navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true));
   // Provider hook. 'abacus' needs no account. 'goatcounter' / 'plausible' need a site set up first.
   const PROVIDER = { kind: 'abacus' };
   // const PROVIDER = { kind: 'goatcounter', site: 'YOURCODE' };       // https://YOURCODE.goatcounter.com

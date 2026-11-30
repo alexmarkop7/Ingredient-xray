@@ -16,4 +16,7 @@ let n = 0, bytes = 0;
     else { fs.copyFileSync(s, d); n++; bytes += fs.statSync(s).size; }
   }
 })(root, out);
+// Capacitor's JS runtime: the native iOS shell + plugins (ML Kit scanner) are reached through it; app.js loads it only when running inside the iOS app.
+const cap = path.join(root, 'node_modules', '@capacitor', 'core', 'dist', 'capacitor.js');
+if (fs.existsSync(cap)) { fs.copyFileSync(cap, path.join(out, 'capacitor.js')); n++; } else console.warn('WARN: run `npm install` first (node_modules/@capacitor/core missing); native plugins will not work.');
 console.log(`www/: ${n} files, ${(bytes / 1048576).toFixed(1)} MB`);

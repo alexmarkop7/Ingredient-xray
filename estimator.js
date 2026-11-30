@@ -300,7 +300,12 @@
     const maxLayers = opts.maxLayers || 5, minShare = opts.minShare || 3;
     const shown = [], rest = [];
     items.forEach(it => { if (shown.length < maxLayers && it.est >= minShare) shown.push(it); else rest.push(it); });
-    const groups = shown.map(it => ({ name: it.name, est: it.est, lo: it.lo, hi: it.hi, color: it.color, tex: it.tex, members: [it.idx], fixed: it.fixed != null }));
+    const groups = [];
+    shown.forEach(it => {   // an ingredient listed twice (two doughs, say) is one band: "Flour 20%", not "Flour 13%" + "Flour 7%"
+      const dup = groups.find(g0 => g0.name.toLowerCase() === it.name.toLowerCase());
+      if (dup) { dup.est += it.est; dup.lo += it.lo; dup.hi += it.hi; dup.members.push(it.idx); }
+      else groups.push({ name: it.name, est: it.est, lo: it.lo, hi: it.hi, color: it.color, tex: it.tex, members: [it.idx], fixed: it.fixed != null });
+    });
     if (rest.length) {
       const idxs = rest.map(it => it.idx);
       const sums = samples.map(s => idxs.reduce((a, j) => a + s[j], 0));

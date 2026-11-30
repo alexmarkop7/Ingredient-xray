@@ -31,7 +31,7 @@
 <link rel="alternate icon" href="favicon.ico?v=10" sizes="48x48">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=10">
 <link rel="preload" href="fredoka.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=11.0.0">
+<link rel="stylesheet" href="styles.css?v=12.0.0">
 </head>
 <body>
 <!-- HOME -->
@@ -76,7 +76,7 @@
       <div class="rhead"><h2>My foods</h2><button class="link tiny" id="clearRecent">Clear</button></div>
       <ul class="rlist" id="recentList"></ul>
     </section>
-    <footer class="foot"><button class="link tiny" id="howOpen">How we score</button></footer>
+    <footer class="foot"><button class="link tiny" id="howOpen">How we score</button> · <button class="link tiny" id="aboutOpen" data-about>About &amp; privacy</button><p class="disclaim home">Informational only, not medical advice.</p></footer>
   </div>
 </main>
 
@@ -220,7 +220,7 @@
       <p id="method" class="fine"></p>
       <a id="offLink" class="link small" target="_blank" rel="noopener">Open Food Facts ↗</a>
     </details>
-    <p class="disclaim">Estimate · not medical advice · <button class="link tiny" id="howOpen2">how we score</button></p>
+    <p class="disclaim"><b>Informational only. Not medical advice.</b> Scores are estimates from Open Food Facts data and can be wrong or out of date; always check the package, especially for allergies. <button class="link tiny" id="howOpen2">How we score</button> · <button class="link tiny" data-about>About</button></p>
   </div>
 </section>
 
@@ -316,6 +316,23 @@
   <button class="btn secondary press block" data-close>Done</button>
 </div>
 
+<div class="sheet tall" id="aboutSheet" hidden>
+  <div class="grabber"></div>
+  <h2>About X-Ray Eats</h2>
+  <div class="how">
+    <p class="callout warn"><b>Informational only. Not medical advice.</b> X-Ray Eats estimates what is in a food and scores it from public data. It does not diagnose, treat or prevent anything, and it is not a substitute for a doctor, dietitian or the product's own label. Allergy and pregnancy flags can miss things: always read the package.</p>
+    <h3>Food data</h3>
+    <p class="fine">Product names, ingredients, nutrition facts and photos come from <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a>, a free, open database built by volunteers. The data is available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) v1.0</a>; individual contents are under the <a href="https://opendatacommons.org/licenses/dbcl/1-0/" target="_blank" rel="noopener">Database Contents License</a>, and product images are <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. © Open Food Facts contributors. Entries can be incomplete or out of date; you can fix them at openfoodfacts.org. Typical compositions of whole foods are based on USDA FoodData Central.</p>
+    <h3>Your privacy</h3>
+    <p class="fine">No account, no sign-up. Your allergies, preferences and recent scans stay on this device. Looking up a barcode sends only that barcode number to Open Food Facts. Photos of labels are read on your device and never uploaded.</p>
+    <div class="arow2"><a class="btn secondary press" href="https://alexmarkop7.github.io/Ingredient-xray/privacy.html" target="_blank" rel="noopener">Privacy policy</a><a class="btn secondary press" href="https://alexmarkop7.github.io/Ingredient-xray/support.html" target="_blank" rel="noopener">Support</a></div>
+    <h3>Credits</h3>
+    <p class="fine">Barcode reading: Google ML Kit (on device) and ZXing. Label reading: Tesseract OCR (Apache 2.0). App shell: Capacitor (MIT). Fonts: Fredoka, Anton and Inter (SIL Open Font License). Brand names and logos belong to their owners; X-Ray Eats is not affiliated with or endorsed by any brand, retailer, researcher or organization named in the app.</p>
+    <p class="fine" id="aboutVer">Version 1.0</p>
+  </div>
+  <button class="btn secondary press block" data-close>Done</button>
+</div>
+
 <div class="sheet" id="a2hsSheet" hidden>
   <div class="grabber"></div>
   <h2>Add to home screen</h2>
@@ -333,6 +350,7 @@
       <img class="obhero" src="lib/hero-pringles.webp?v=11" alt="Pringles next to a clear replica filled with its ingredients by weight" width="780" height="679">
       <h1>See what's really inside.</h1>
       <ul class="obfeat"><li><span class="ti mint">🔍</span>Share by weight</li><li><span class="ti peach">💯</span>Longevity score</li><li><span class="ti lav">🛡️</span>Allergy flags</li></ul>
+      <p class="obnote"><b>Informational only.</b> X-Ray Eats gives estimates from public product data. It is not medical or dietary advice. Always read the package, and ask a doctor or dietitian about allergies, pregnancy or health conditions.</p>
     </section>
     <section class="slide">
       <h2>Any allergies?</h2>
@@ -352,6 +370,7 @@
       <p class="fine goalnote">Longevity is always the big score. Pick a focus and you also get a smaller second score for it.</p>
       <div class="tglgrid goals" data-group="goal" role="radiogroup" aria-label="Main goal"></div>
       <p class="fine center">Change it anytime in settings. Saved on this device only.</p>
+      <p class="obnote">By tapping Done you understand X-Ray Eats is informational only and not medical advice.</p>
     </section>
   </div>
   <div class="obfoot">
@@ -380,14 +399,14 @@
 <canvas id="story" width="1080" height="1920" hidden></canvas>
 
 <!-- zxing (barcode fallback) and tesseract (label reader) load on demand -->
-<script src="analytics.js?v=11.0.0"></script>
-<script src="estimator.js?v=11.0.0"></script>
-<script src="label.js?v=11.0.0"></script>
-<script src="score.js?v=11.0.0"></script>
-<script src="profile.js?v=11.0.0"></script>
-<script src="foods.js?v=11.0.0"></script>
-<script src="similar.js?v=11.0.0"></script>
-<script src="render.js?v=11.0.0"></script>
-<script src="app.js?v=11.0.0"></script>
+<script src="analytics.js?v=12.0.0"></script>
+<script src="estimator.js?v=12.0.0"></script>
+<script src="label.js?v=12.0.0"></script>
+<script src="score.js?v=12.0.0"></script>
+<script src="profile.js?v=12.0.0"></script>
+<script src="foods.js?v=12.0.0"></script>
+<script src="similar.js?v=12.0.0"></script>
+<script src="render.js?v=12.0.0"></script>
+<script src="app.js?v=12.0.0"></script>
 </body>
 </html>

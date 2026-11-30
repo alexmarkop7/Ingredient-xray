@@ -430,3 +430,11 @@ pre { white-space: pre-wrap; font-size: 12px; color: var(--ink2); background: va
 @media (max-height: 700px) { .scanhero { padding-top: 26px; } .bigscan { width: 176px; height: 176px; } .bigscan .halo { inset: -16px; } .bigscan .dash { inset: -32px; } }
 .scard .mchips .cchip:nth-child(n+2) { display: none; }
 .cchip { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* v12 app store: disclaimer + about */
+.obnote { font-size: 12.5px; line-height: 1.4; color: var(--ink2); text-align: center; margin-top: 16px !important; max-width: 340px !important; }
+.disclaim b { color: var(--ink2); font-weight: 600; } .disclaim.home { margin: 10px 0 0; }
+.callout.warn { margin: 0 0 6px; background: var(--y-s); }
+.arow2 { display: flex; gap: 10px; margin: 12px 0 4px; } .arow2 .btn { flex: 1; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+#aboutSheet .fine { margin-top: 0; } #aboutSheet h3 { margin-top: 18px; }
+.native #installCard { display: none !important; }
