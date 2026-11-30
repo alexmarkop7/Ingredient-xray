@@ -53,7 +53,8 @@ WHAT YOU GET
 • History, favorites and "My pantry". Everything you scan is saved on your phone, newest first. Tap the heart to favorite a product, or add it to your pantry. Swipe to remove.
 • Dark mode. Follows your iPhone's setting, or pick Light or Dark in About.
 • Find it at. One tap searches for the product at Target, Walmart, Amazon, Instacart or Kroger.
-• Label reader. Product not in the database? Photograph the ingredient list and X-Ray Eats reads it on your phone.
+• Photo reader. No barcode handy? Choose a photo of the barcode, or of the ingredient list, and X-Ray Eats reads it on your phone.
+• Your goals, combined. Pick any mix of Longevity, Build muscle, Lose weight and Pregnancy. Scores, flags, swaps and highlights follow all of them.
 • Works offline for the built-in library of 80+ popular grocery products from stores like Whole Foods, Trader Joe's, Target and Costco.
 
 PRIVATE BY DESIGN
@@ -78,7 +79,7 @@ First release. Scan a barcode, see what's really inside.
 ```
 X-Ray Eats scans food barcodes (native ML Kit scanner) and shows what's inside a product: an ingredient "X-ray" by weight, a Longevity score, a Macros score, allergy flags and cleaner swaps. No sign-in is needed, so there is no demo account.
 
-To test without a barcode: on the Home screen tap any product in the carousel or "All X-rays" (these work offline), or type any UPC such as 038000138416 (Pringles) or 0013409352311 via Scan > Type. For a real scan, point the camera at any packaged food in the US/EU.
+To test without a barcode: on the Home screen tap any product in the carousel or "All X-rays" (these work offline), or use the search bar (try "Pringles"). Scan > Choose photo reads a barcode from any photo in the library. For a real scan, point the camera at any packaged food in the US/EU.
 
 The app contains a bundled library of 80+ products plus live lookups against the free Open Food Facts database (attribution and ODbL license shown in the About screen). All allergy/preference data, history, favorites and pantry stay on device (localStorage). Tapping an ingredient opens a bundled plain-English note (offline). The "Find it at" buttons only open a public search page at Target, Walmart, Amazon, Instacart or Kroger in Safari; there are no affiliate codes and no purchases happen in the app. The app is informational only; the disclaimer is shown in onboarding, on every result and in About.
 ```

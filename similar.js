@@ -66,11 +66,17 @@
   }
 
   const CHIPNO = { 'Seed oil': 'no seed oils', 'Corn syrup': 'no corn syrup', 'Sweetener': 'no artificial sweeteners', 'Ultra-processed': 'less processed', 'Emulsifiers': 'no emulsifiers', 'Coloring': 'no artificial colors', 'Palm oil': 'no palm oil', 'Preservatives': 'no preservatives', 'Processed meat': 'not processed meat', 'Trans fat': 'no trans fat', 'Flavorings': 'no added flavors', 'Sat. fat': 'less saturated fat', 'Salty': 'less sodium', 'Processed': 'less processed' };
+  const goalList = goal => { const g = Array.isArray(goal) ? goal : [goal || 'longevity']; return g.length ? g : ['longevity']; };
   function reason(cur, c, goal) {
-    const out = [], num = (v, d) => v != null ? Math.round(v * (d || 1)) : null;
+    const gl = goalList(goal), out = [], num = (v, d) => v != null ? Math.round(v * (d || 1)) : null;
+    // muscle + weight together: protein per calorie is what matters
+    if (gl.includes('muscle') && gl.includes('weight') && cur.protein != null && c.protein != null && cur.kcal > 0 && c.kcal > 0) {
+      const a = cur.protein / cur.kcal * 100, b = c.protein / c.kcal * 100; if (b - a >= 1) out.push(`+${(b - a).toFixed(1)} g protein per 100 kcal`);
+    }
+    goal = gl.includes('muscle') ? 'muscle' : gl.includes('weight') ? 'weight' : gl.includes('pregnancy') ? 'pregnancy' : 'longevity';
     if (goal === 'muscle' && cur.protein != null && c.protein != null && c.protein - cur.protein >= 3) out.push(`+${num(c.protein - cur.protein)} g protein/100 g`);
-    if (goal === 'weight' && cur.kcal != null && c.kcal != null && cur.kcal - c.kcal >= 30) out.push(`−${num(cur.kcal - c.kcal)} kcal/100 g`);
-    if (goal === 'pregnancy' && cur.preg !== 'green' && c.preg === 'green') out.push('no pregnancy flags');
+    if ((goal === 'weight' || (gl.includes('weight') && goal === 'muscle')) && cur.kcal != null && c.kcal != null && cur.kcal - c.kcal >= 30) out.push(`−${num(cur.kcal - c.kcal)} kcal/100 g`);
+    if (gl.includes('pregnancy') && cur.preg !== 'green' && c.preg === 'green') out.push('no pregnancy flags');
     const gone = cur.chips.filter(x => !c.chips.includes(x));
     if (cur.sugar != null && c.sugar != null && cur.sugar - c.sugar >= 4 && (gone.includes('Added sugar') || cur.sugar - c.sugar >= 6)) out.push(`−${num(cur.sugar - c.sugar)} g sugar`);
     const order = ['Seed oil', 'Corn syrup', 'Sweetener', 'Coloring', 'Emulsifiers', 'Palm oil', 'Preservatives', 'Trans fat', 'Processed meat', 'Ultra-processed', 'Flavorings', 'Salty', 'Sat. fat', 'Processed'];
@@ -80,7 +86,13 @@
     if (!out.length) { const up = c.upChips.filter(x => !cur.upChips.includes(x))[0]; if (up) out.push('more ' + up.toLowerCase()); }
     return out.slice(0, 2).join(' · ') || 'cleaner overall';
   }
-  const goalVal = (x, goal) => goal === 'muscle' ? x.muscle : goal === 'weight' ? x.weight : goal === 'pregnancy' ? (x.preg === 'green' ? Math.max(x.score, 60) : x.preg === 'amber' ? 40 : 10) : x.score;
+  // several goals: the average of the per-goal values (a swap has to help the goals together, see partition)
+  const goalVal1 = (x, goal) => goal === 'muscle' ? x.muscle : goal === 'weight' ? x.weight : goal === 'pregnancy' ? (x.preg === 'green' ? Math.max(x.score, 60) : x.preg === 'amber' ? 40 : 10) : x.score;
+
+  const goalVal = (x, goal) => {
+    const gl = goalList(goal); if (gl.length === 1) return goalVal1(x, gl[0]);
+    const v = gl.map(g => goalVal1(x, g)).filter(n => n != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
 
   // main entry: returns { similar: [...], swaps: [...], tag }
   async function build(product, cur, goal, deps) {
@@ -106,13 +118,15 @@
   }
   // pick the meaningfully better candidates for a goal, best first, each with a short reason
   function partition(cur, pool, goal) {
-    goal = goal || 'longevity'; const curV = goalVal(cur, goal), need = goal === 'longevity' ? 10 : 8; if (curV == null) return [];
-    const seen = new Set();
-    return pool.filter(x => goalVal(x, goal) != null && goalVal(x, goal) >= curV + need && x.score >= cur.score - ((goal === 'muscle' || goal === 'weight') ? 14 : 3) && (goal !== 'pregnancy' || cur.preg === 'green' || x.preg === 'green'))
+    const gl = goalList(goal); goal = gl; const curV = goalVal(cur, gl), need = (gl.length === 1 && gl[0] === 'longevity') ? 10 : 8; if (curV == null) return [];
+    const seen = new Set(), body = gl.includes('muscle') || gl.includes('weight');
+    // a swap must lift the combined value AND not give up more than 6 points on any single goal
+    const noLoss = x => gl.every(g => { const a = goalVal1(cur, g), b = goalVal1(x, g); return a == null || b == null || b >= a - 6; });
+    return pool.filter(x => goalVal(x, gl) != null && goalVal(x, gl) >= curV + need && x.score >= cur.score - (body ? 14 : 3) && (!gl.includes('pregnancy') || cur.preg === 'green' || x.preg === 'green') && noLoss(x))
       .sort((a, b) => goalVal(b, goal) - goalVal(a, goal) || b.score - a.score)
       .filter(x => { const k = (x.brand || x.name).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4)
-      .map(x => Object.assign({}, x, { why: reason(cur, x, goal), delta: goalVal(x, goal) - curV }));
+      .map(x => Object.assign({}, x, { why: reason(cur, x, goal), delta: Math.round(goalVal(x, goal) - curV) }));
   }
-  const api = { build, partition, metrics, evaluate, reason, normCode, search, pools, brandOf, titleCase, memo };
+  const api = { goalList, build, partition, metrics, evaluate, reason, normCode, search, pools, brandOf, titleCase, memo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.XRaySimilar = api;
 })(typeof self !== 'undefined' ? self : this);

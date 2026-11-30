@@ -8,7 +8,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'appstore/screenshots'); BASE = 'http://localhost:8801/'
 SIZES = {'6.7-inch-1290x2796': (430, 932), '6.5-inch-1284x2778': (428, 926)}
 CAPS = [('Scan any barcode', 'See what\u2019s really inside'), ('A see-through X-ray', 'of every ingredient, by weight'), ('What\u2019s in it, yes or no', 'Added sugar, seed oils, additives'),
-        ('Find a cleaner swap', 'Better options at a glance'), ('Flag your allergies', 'Saved on your device only'), ('80+ foods, offline', 'Real brands from your store'),
+        ('Find a cleaner swap', 'Better options at a glance'), ('Your goals, your allergies', 'Pick any mix. Saved on your device'), ('80+ foods, offline', 'Real brands from your store'),
         ('Know every ingredient', 'Tap one for a plain-English note'), ('Your scan history', 'Favorites and pantry too, all on-device'), ('Dark mode', 'Easy on the eyes, day or night'), ('Find it near you', 'Search Target, Walmart, Amazon and more')]
 CHROME = '/usr/bin/google-chrome'
 FRAME = '''<html><style>@font-face{font-family:Fredoka;src:url(file://%(font)s);font-weight:300 700}
@@ -42,7 +42,7 @@ with sync_playwright() as p:
         pg.goto(BASE + '?code=0024100191345&nostats=1'); pg.wait_for_selector('#result.active'); pg.wait_for_timeout(800)  # 4 swaps (Lay's)
         pg.evaluate("(document.getElementById('swapCard')&&!document.getElementById('swapCard').hidden?document.getElementById('swapCard'):document.getElementById('simCard')).scrollIntoView({block:'start'})"); pg.evaluate("window.scrollBy(0,-84)"); snap()
         pg.goto(BASE + '?nostats=1'); pg.wait_for_timeout(1000); pg.click('#profileOpen'); pg.wait_for_timeout(500)
-        for t in ['Peanuts', 'Milk']:
+        for t in ['Peanuts', 'Milk', 'Build muscle', 'Lose weight']:
             try: pg.locator('#profileSheet .tgl', has_text=t).first.click()
             except Exception as e: print('allergy click', t, e)
         snap()                                                                                           # 5 allergies

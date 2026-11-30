@@ -7,7 +7,7 @@
   const ANTON = FRED, SANS = FRED;   // v10: one rounded family everywhere
   const INK = '#26211C', CREAM = '#FFF8EA', YEL = '#FFD23F';
   // v10 palette: the score bands' system colors → darker text tones + soft bubble fills that read on cream
-  const TONES = { '#30d158': ['#1F9D55', '#DDF4E5'], '#a3d930': ['#4E8F12', '#EAF6D2'], '#ffd60a': ['#B88400', '#FFF0B8'], '#ff9f0a': ['#E26A0A', '#FFE4CC'], '#ff453a': ['#E0412F', '#FFDCD6'], '#ffb340': ['#D98200', '#FFEBC9'] };
+  const TONES = { '#30d158': ['#187741', '#DDF4E5'], '#a3d930': ['#42780F', '#EAF6D2'], '#ffd60a': ['#886200', '#FFF0B8'], '#ff9f0a': ['#A34C07', '#FFE4CC'], '#ff453a': ['#B33426', '#FFDCD6'], '#ffb340': ['#945800', '#FFEBC9'] };
   function tone(c) { const t = TONES[String(c || '').toLowerCase()]; return t ? { c: t[0], s: t[1] } : { c: '#A39886', s: '#F7EEDB' }; }
   root.XRayTone = tone;
   const UP = new Set(['BBQ', 'PB', 'TJ', 'USDA']);

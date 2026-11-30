@@ -101,20 +101,20 @@
       const sup = await BS.isSupported(); if (sup && sup.supported === false) return false;
       let perm = await BS.checkPermissions();
       if (perm.camera !== 'granted' && perm.camera !== 'limited') perm = await BS.requestPermissions();
-      if (perm.camera !== 'granted' && perm.camera !== 'limited') { setStatus('Camera access is off. Turn it on in Settings › X-Ray Eats › Camera, or type the code.', true, { label: 'Type code', fn: () => openSheet('typeSheet') }); return true; }
+      if (perm.camera !== 'granted' && perm.camera !== 'limited') { setStatus('Camera access is off. Turn it on in Settings › X-Ray Eats › Camera, or choose a photo instead.', true, { label: 'Choose photo', fn: () => $('fileInput3').click() }); return true; }
     } catch (e) { return false; }
     try {
       const r = await BS.scan({ formats: ['EAN_13', 'UPC_A', 'EAN_8', 'UPC_E'] });
       const b = r && r.barcodes && r.barcodes.find(x => validEAN(String(x.rawValue || x.displayValue || '').replace(/\D/g, '')));
       if (b) onCode(b.rawValue || b.displayValue, 'camera');
       else if (r && r.barcodes && r.barcodes.length) setStatus("That doesn't look like a food barcode. Try again?", true);
-    } catch (e) { if (!/cancel/i.test(String(e && (e.message || e)))) setStatus('Could not start the scanner: ' + ((e && e.message) || e), true, { label: 'Type code', fn: () => openSheet('typeSheet') }); }
+    } catch (e) { if (!/cancel/i.test(String(e && (e.message || e)))) setStatus('Could not start the scanner: ' + ((e && e.message) || e), true, { label: 'Choose photo', fn: () => $('fileInput3').click() }); }
     return true;
   }
   async function startScan() {
     haptic();
     if (NATIVE && await nativeScan()) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus('Camera needs HTTPS. Type the barcode or use a photo instead.', true, { label: 'Type', fn: () => openSheet('typeSheet') }); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus('The camera is not available here. Choose a photo of the barcode instead.', true, { label: 'Choose photo', fn: () => $('fileInput3').click() }); return; }
     setStatus(''); $('scanner').hidden = false;
     const video = $('video');
     const constraints = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false };
@@ -133,7 +133,7 @@
       }
     } catch (e) {
       stopScan();
-      setStatus((e && e.name === 'NotAllowedError') ? 'Camera permission was denied. Allow it in Settings › Safari › Camera, or type the code.' : 'Could not start the camera: ' + (e.message || e), true, { label: 'Type code', fn: () => openSheet('typeSheet') });
+      setStatus((e && e.name === 'NotAllowedError') ? 'Camera permission was denied. Allow it in Settings › Safari › Camera, or choose a photo instead.' : 'Could not start the camera: ' + (e.message || e), true, { label: 'Choose photo', fn: () => $('fileInput3').click() });
     }
   }
   function stopScan() {
@@ -164,7 +164,10 @@
         if (det) { try { const r = await det.detect(c); if (r && r[0]) return onCode(r[0].rawValue, 'photo'); } catch (e) {} }
         if (typeof ZXingBrowser !== 'undefined') try { const r = zxingReader().decodeFromCanvas(c); if (r) return onCode(r.getText(), 'photo'); } catch (e) {}
       }
-      setStatus("No barcode found in that photo. Try a closer, sharper shot.", true, { label: 'Type code', fn: () => openSheet('typeSheet') });
+      // no barcode in the photo: it may be a photo of the ingredient list, so try reading it as a label
+      setStatus('No barcode in that photo. Trying to read it as an ingredient label…');
+      labelFiles = [file]; $('labelFilesText').textContent = '✓ 1 photo'; $('readLabelBtn').disabled = false;
+      openSheet('labelSheet'); readLabel();
     } catch (e) { setStatus("Couldn't read that image.", true); }
     finally { URL.revokeObjectURL(url); }
   }
@@ -212,11 +215,11 @@
       setStatus('Looking up…');
       const j = await fetchProduct(code);
       if (!j || j.status !== 1 || !j.product) {
-        setStatus(`${code} isn't in Open Food Facts yet. Scan the label instead?`, true, { label: 'Scan label', fn: () => openSheet('labelSheet') }); return;
+        setStatus(`${code} isn't in Open Food Facts yet. Choose a photo of its ingredient list instead?`, true, { label: 'Choose photo', fn: () => $('fileInput3').click() }); return;
       }
       const p = j.product; p.code = j.code || code;
       const result = XRay.estimate(p);
-      if (!result.ok) { setStatus(`Found “${p.product_name || code}”, but it has no ingredient list yet. Scan the label instead?`, true, { label: 'Scan label', fn: () => openSheet('labelSheet') }); return; }
+      if (!result.ok) { setStatus(`Found “${p.product_name || code}”, but it has no ingredient list yet. Choose a photo of its ingredient list instead?`, true, { label: 'Choose photo', fn: () => $('fileInput3').click() }); return; }
       const iu = bestImageUrl(p); let img = null;
       const srcs = (proxyOK ? ['img?u=' + encodeURIComponent(iu)] : []).concat([iu, iu && iu.replace('.full.jpg', '.400.jpg')]);
       if (iu) for (const src of srcs) { img = await loadImage(src); if (img) break; }
@@ -361,7 +364,7 @@
     renderPersonal(p, result);
     renderChecklist(p, result, sc);
     renderGoal();
-    $('pregCard').hidden = !XRayProfile.wantsPregnancy() || XRayProfile.get().goal === 'pregnancy';
+    $('pregCard').hidden = !XRayProfile.wantsPregnancy() || XRayProfile.effective().includes('pregnancy');
     $('details').open = false;
     showDetails(p, result);
     setStatus(''); show('result');
@@ -485,37 +488,60 @@
   $('macSrv').addEventListener('click', () => { macBasis = 'srv'; if (current && current.sc) renderMacros(current.sc); });
   $('mac100').addEventListener('click', () => { macBasis = '100'; if (current && current.sc) renderMacros(current.sc); });
 
-  // goal score (smaller, under the big longevity ring)
-  function renderGoal(goal) {
-    const card = $('goalCard'), det = $('goalDetail'); goal = goal || XRayProfile.get().goal; renderSwaps(goal);
-    if (!current || !current.sc || goal === 'longevity') { card.hidden = true; det.hidden = true; return; }
-    const sc = current.sc, ring = $('goalRing'), prog = $('goalProg'); card.hidden = false; det.hidden = false;
-    const chips = $('goalChips'); chips.innerHTML = ''; const list = $('goalReasons'); list.innerHTML = '';
+  // goal scores (smaller, under the big longevity ring): one card per selected goal
+  const GNAME = { muscle: 'Build muscle', weight: 'Lose weight', pregnancy: 'Pregnancy', longevity: 'Longevity' };
+  function renderGoal() {
+    const goals = XRayProfile.effective(), body = goals.filter(g => g !== 'longevity');
+    const wrap = $('goalCards'), det = $('goalDetail'); wrap.innerHTML = ''; det.innerHTML = '';
+    renderSwaps(goals); renderGoalLine();
+    if (!current || !current.sc || !body.length) { wrap.hidden = true; det.hidden = true; return; }
+    wrap.hidden = false; det.hidden = false;
+    body.forEach(g => goalCard(g, wrap, det));
+  }
+  function goalCard(goal, wrap, det) {
+    const sc = current.sc, card = $('goalTpl').content.firstElementChild.cloneNode(true); wrap.appendChild(card);
+    const ring = card.querySelector('.goalring'), prog = card.querySelector('.prog'), num = card.querySelector('.gnum'), kicker = card.querySelector('.kicker'), bandEl = card.querySelector('.goalband'), chips = card.querySelector('.rchips');
+    const h = document.createElement('h4'), list = document.createElement('ul'); list.className = 'reasons'; det.append(h, list);
     const chip = (txt, cls) => { const c = document.createElement('span'); c.className = 'rchip ' + cls; c.textContent = txt; chips.appendChild(c); };
     const addRow = (pts, label, detail, cls) => { const li = document.createElement('li'); li.innerHTML = `<span class="pts ${cls || (pts > 0 ? 'up' : 'down')}"></span><div><div class="rlabel"></div><div class="rdetail"></div></div>`; li.querySelector('.pts').textContent = pts === '' ? '•' : (pts > 0 ? '+' : '') + pts; li.querySelector('.rlabel').textContent = label; li.querySelector('.rdetail').textContent = detail || ''; list.appendChild(li); };
     if (goal === 'pregnancy') {
       const L = sc.pregLens, col = tone(L.level === 'red' ? '#ff453a' : L.level === 'amber' ? '#ffb340' : '#30d158').c;
-      ring.classList.add('emoji'); $('goalNum').textContent = L.level === 'red' ? '⛔' : L.level === 'amber' ? '⚠️' : '✅'; prog.style.strokeDashoffset = 0; ring.style.setProperty('--gc', col);
-      $('goalKicker').textContent = 'Pregnancy lens'; $('goalBand').textContent = L.label; $('goalBand').style.color = col;
+      ring.classList.add('emoji'); num.textContent = L.level === 'red' ? '⛔' : L.level === 'amber' ? '⚠️' : '✅'; prog.style.strokeDashoffset = 0; ring.style.setProperty('--gc', col);
+      kicker.textContent = 'Pregnancy lens'; bandEl.textContent = L.label; bandEl.style.color = col;
       L.flags.slice(0, 3).forEach(f => chip(f.short, f.level === 'red' ? 'down' : 'amb')); L.credits.slice(0, 4).forEach(f => chip('+ ' + f.short, 'cr'));
       if (!L.flags.length && !L.credits.length) chip('No flags found', 'up');
-      $('goalDetailH').textContent = 'Pregnancy lens · general info';
-      L.flags.forEach(f => addRow('', f.text + (f.src ? ' · ' + f.src : ''), '', f.level === 'red' ? 'down' : 'down'));
+      h.textContent = 'Pregnancy lens · general info';
+      L.flags.forEach(f => addRow('', f.text + (f.src ? ' · ' + f.src : ''), '', 'down'));
       L.credits.forEach(f => addRow('+', f.text, '', 'up'));
       if (!L.flags.length && !L.credits.length) addRow('', 'No common pregnancy flags found', 'Not medical advice. Check with your provider.');
       list.querySelectorAll('.pts').forEach(p => { if (p.textContent === '•') p.textContent = '!'; });
       return;
     }
-    ring.classList.remove('emoji');
-    const g = sc.goals && sc.goals[goal], name = goal === 'muscle' ? 'Build muscle' : 'Lose weight';
-    $('goalKicker').textContent = name + ' score';
-    if (!g) { $('goalNum').textContent = '–'; prog.style.strokeDashoffset = 263.9; $('goalBand').textContent = 'No nutrition data'; $('goalBand').style.color = tone('#9a9aa2').c; chips.innerHTML = ''; $('goalDetailH').textContent = name + ' score'; addRow('', 'Not enough nutrition data on this product to score it.', ''); list.querySelector('.pts').textContent = '–'; return; }
-    ring.style.setProperty('--gc', tone(g.band.color).c); $('goalNum').textContent = g.score; $('goalBand').textContent = g.band.name; $('goalBand').style.color = tone(g.band.color).c;
-    prog.style.strokeDashoffset = 263.9; requestAnimationFrame(() => requestAnimationFrame(() => { prog.style.strokeDashoffset = 263.9 * (1 - g.score / 100); }));
+    const g = sc.goals && sc.goals[goal], name = GNAME[goal];
+    kicker.textContent = name + ' score';
+    if (!g) { num.textContent = '–'; bandEl.textContent = 'No nutrition data'; bandEl.style.color = tone('#9a9aa2').c; h.textContent = name + ' score'; addRow('', 'Not enough nutrition data on this product to score it.', ''); return; }
+    ring.style.setProperty('--gc', tone(g.band.color).c); num.textContent = g.score; bandEl.textContent = g.band.name; bandEl.style.color = tone(g.band.color).c;
+    requestAnimationFrame(() => requestAnimationFrame(() => { prog.style.strokeDashoffset = 263.9 * (1 - g.score / 100); }));
     g.reasons.slice(0, 2).forEach(r => chip((r.pts > 0 ? '↑ ' : '↓ ') + r.label.split(' · ')[0], r.pts > 0 ? 'up' : 'down'));
-    $('goalDetailH').textContent = name + ' score · per ' + g.srvTxt;
+    h.textContent = name + ' score · per ' + g.srvTxt;
     g.reasons.forEach(r => addRow(r.pts, r.label, r.detail));
   }
+  // one plain sentence about the product for ALL selected goals together (scores are unchanged; this only reads them)
+  function goalLineText(sc) {
+    const goals = XRayProfile.effective().filter(g => g !== 'longevity'); if (!goals.length || !sc) return '';
+    const gm = sc.goals && sc.goals.muscle, gw = sc.goals && sc.goals.weight, bits = [], names = goals.map(g => ({ muscle: 'muscle', weight: 'weight loss', pregnancy: 'pregnancy' }[g])).join(' + ');
+    const m = sc.macros && sc.macros.ok ? sc.macros : null, ppk = (gm && gm.protPer100kcal != null) ? gm.protPer100kcal : (gw && gw.protPer100kcal);
+    if (goals.includes('muscle') && goals.includes('weight')) {
+      if (ppk == null) return `For ${names}: not enough nutrition data to judge protein per calorie.`;
+      const t = ppk >= 10 ? 'high' : ppk >= 6 ? 'moderate' : 'low';
+      bits.push(`${ppk.toFixed(1)} g protein per 100 kcal is ${t} for muscle + weight loss`);
+      if (m && m.perServing && m.perServing.kcal != null) bits.push(`${Math.round(m.perServing.kcal)} kcal and ${Math.round(m.perServing.protein || 0)} g protein per ${m.srvKnown ? 'serving' : Math.round(m.srv) + ' ' + m.unit}`);
+    } else if (goals.includes('muscle') && gm) bits.push(`${Math.round(gm.protServing)} g protein per ${gm.srvTxt} (${gm.protPer100kcal.toFixed(1)} g per 100 kcal)`);
+    else if (goals.includes('weight') && gw) bits.push(`${Math.round(gw.kcal100)} kcal per 100 ${m ? m.unit : 'g'}${gw.protPer100kcal >= 6 ? ', with decent protein for the calories' : ''}`);
+    if (goals.includes('pregnancy')) { const L = sc.pregLens; bits.push(L.level === 'green' ? 'no common pregnancy flags' : L.flags.slice(0, 2).map(f => f.short.toLowerCase()).join(' and ') + ' flagged for pregnancy'); }
+    return bits.length ? `For ${names}: ${bits.join('; ')}.` : '';
+  }
+  function renderGoalLine() { const el = $('goalLine'), t = current && current.sc ? goalLineText(current.sc) : ''; el.textContent = t; el.hidden = !t; }
 
   // ---------- similar products + healthier swaps ----------
   const FOOD_GROUPS = [['salmon', 'sardines', 'tuna', 'swordfish', 'eggs', 'chicken', 'beef', 'yogurt'], ['blueberries', 'strawberries', 'raspberries', 'apple', 'banana', 'avocado'], ['broccoli', 'spinach', 'kale', 'cauliflower', 'brussels', 'sweetpotato', 'mushrooms', 'tomato', 'garlic', 'kimchi'], ['lentils', 'chickpeas', 'blackbeans', 'quinoa', 'oats', 'rice'], ['almonds', 'walnuts', 'chia', 'evoo', 'darkchoc']];
@@ -533,39 +559,39 @@
   const openItem = it => { if (it.food) openFood(it.food); else lookup(it.code); };
   function renderSwaps(goal) {
     const d = current && current.simData, sw = $('swapCard'), sm = $('simCard');
-    if (!d) return; goal = goal || XRayProfile.get().goal;
-    const gv = goal === 'muscle' ? 'muscle' : goal === 'weight' ? 'weight' : 'longevity';
+    if (!d) return; const goals = goal ? XRaySimilar.goalList(goal) : XRayProfile.effective();
+    const one = goals.length === 1 ? goals[0] : null, gv = one === 'muscle' ? 'muscle' : one === 'weight' ? 'weight' : 'longevity';
     // similar row
     const row = $('simRow'); row.innerHTML = '';
     d.similar.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.className = 'scard press'; b.innerHTML = '<span class="nm"></span><span class="br"></span><span class="mchips"></span>'; const th = thumbEl(it); th.appendChild(sbadge(it.score)); if (it.macro != null) { const n = document.createElement('span'); n.className = 'nbadge-sm'; const [, c] = macroBandPair(it.macro); n.style.setProperty('--c', tone(c).c); n.innerHTML = '<b></b> Macros'; n.querySelector('b').textContent = it.macro; th.appendChild(n); } b.prepend(th); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = it.brand || ''; (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip'))); b.addEventListener('click', () => { haptic(); openItem(it); }); row.appendChild(b); });
     sm.hidden = !d.similar.length;
     // swaps
-    const list = $('swapList'); list.innerHTML = ''; const swaps = XRaySimilar.partition(d.cur, d.pool, goal);
-    $('swapH').textContent = goal === 'muscle' ? 'Better for building muscle' : goal === 'weight' ? 'Better for losing weight' : goal === 'pregnancy' ? 'Pregnancy-friendlier swaps' : 'Healthier swaps';
-    $('swapSub').textContent = goal === 'longevity' ? 'Higher score, same category' : 'Scored for your goal';
+    const list = $('swapList'); list.innerHTML = ''; const swaps = XRaySimilar.partition(d.cur, d.pool, goals);
+    $('swapH').textContent = !one ? 'Better for your goals' : one === 'muscle' ? 'Better for building muscle' : one === 'weight' ? 'Better for losing weight' : one === 'pregnancy' ? 'Pregnancy-friendlier swaps' : 'Healthier swaps';
+    $('swapSub').textContent = one === 'longevity' ? 'Higher score, same category' : !one ? 'Scored for all of: ' + goals.map(g => GNAME[g]).join(' + ') : 'Scored for your goal';
     swaps.forEach(it => {
       const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'swap press';
       b.innerHTML = '<span class="tx"><span class="nm"></span><span class="br"></span><span class="why"></span><span class="mchips"></span></span><span class="sc"><span class="dl"></span><span class="gs"></span></span>';
       b.prepend(thumbEl(it)); b.querySelector('.nm').textContent = it.name; b.querySelector('.br').textContent = [it.brand, it.qty].filter(Boolean).join(' · '); b.querySelector('.why').textContent = [...new Set(String(it.why || '').split(' · '))].join(' · ');
       (it.mChips || []).slice(0, 2).forEach(c => b.querySelector('.mchips').appendChild(chipEl(c, 'cchip')));
       if (it.macro != null) { const g = b.querySelector('.gs'); g.textContent = (g.textContent ? g.textContent + ' · ' : '') + 'Macros ' + it.macro; }
-      const sc = b.querySelector('.sc'); sc.prepend(sbadge(it.score)); b.querySelector('.dl').textContent = '+' + it.delta + (gv === 'longevity' || goal === 'pregnancy' ? '' : ' ' + (gv === 'muscle' ? 'muscle' : 'weight'));
-      if (gv !== 'longevity' && it[gv] != null) b.querySelector('.gs').textContent = (gv === 'muscle' ? '💪 ' : '⚖️ ') + it[gv];
+      const sc = b.querySelector('.sc'); sc.prepend(sbadge(it.score)); b.querySelector('.dl').textContent = '+' + it.delta + (!one || one === 'longevity' || one === 'pregnancy' ? '' : ' ' + (gv === 'muscle' ? 'muscle' : 'weight'));
+      { const parts = []; if (goals.includes('muscle') && it.muscle != null) parts.push('💪 ' + it.muscle); if (goals.includes('weight') && it.weight != null) parts.push('⚖️ ' + it.weight); if (parts.length) b.querySelector('.gs').textContent = parts.join(' · '); }
       b.addEventListener('click', () => { haptic(); openItem(it); }); li.appendChild(b); list.appendChild(li);
     });
-    renderBestSwap(swaps[0], gv, goal);
+    renderBestSwap(swaps[0], one);
     let note = sw.querySelector('.simnote'); if (note) note.remove();
     if (!swaps.length && current.sc && current.sc.score >= 70 && d.ready) { const p = document.createElement('p'); p.className = 'simnote'; p.textContent = 'Already near the top of its category. Nothing meaningfully better to suggest.'; sw.appendChild(p); sw.hidden = false; $('swapSub').textContent = ''; }
     else sw.hidden = !swaps.length;
     let src = sw.querySelector('.simsrc'); if (!src && (swaps.length || d.similar.length)) { src = document.createElement('p'); src.className = 'simsrc'; src.textContent = d.src; sw.appendChild(src); } else if (src) src.textContent = d.src;
   }
-  function renderBestSwap(it, gv, goal) {
+  function renderBestSwap(it, one) {
     const b = $('bestSwap'); b.innerHTML = '';
     if (!it) { b.hidden = true; return; }
     b.innerHTML = '<span class="bk">Better pick</span><span class="bmain"><span class="tx"><span class="nm"></span><span class="why"></span></span><span class="sc"><span class="dl"></span></span></span>';
     b.querySelector('.bmain').prepend(thumbEl(it)); b.querySelector('.nm').textContent = it.name + (it.brand && !/whole food/i.test(it.brand) ? ' · ' + it.brand : '');
     b.querySelector('.why').textContent = [...new Set(String(it.why || '').split(' · '))].join(' · ');
-    b.querySelector('.sc').prepend(sbadge(it.score)); b.querySelector('.dl').textContent = '+' + it.delta + (gv === 'longevity' || goal === 'pregnancy' ? '' : ' ' + (gv === 'muscle' ? 'muscle' : 'weight'));
+    b.querySelector('.sc').prepend(sbadge(it.score)); b.querySelector('.dl').textContent = '+' + it.delta + (!one || one === 'longevity' || one === 'pregnancy' ? '' : ' ' + (one === 'muscle' ? 'muscle' : 'weight'));
     b.onclick = () => { haptic(); openItem(it); };
     b.hidden = false;
   }
@@ -584,7 +610,7 @@
           data = { cur: curM, similar: items.filter(x => x.kind === 'sim').slice(0, 6), pool: items.filter(x => x.kind === 'swap'), ready: true, src: 'Real Open Food Facts products · scored with the same rubric' };
         } else {
           $('simCard').hidden = false; $('simRow').innerHTML = '<p class="simload">Finding similar products…</p>';
-          const r = await XRaySimilar.build(p, curM, XRayProfile.get().goal, { XRay, XRayScore });
+          const r = await XRaySimilar.build(p, curM, XRayProfile.effective(), { XRay, XRayScore });
           data = { cur: curM, similar: r.similar, pool: r.pool || [], ready: true, src: 'Real Open Food Facts products in the same category · scored with the same rubric' };
         }
       }
@@ -679,15 +705,20 @@
       const grp = g.dataset.group, src = grp === 'allergies' ? XRayProfile.ALLERGENS : grp === 'sens' ? XRayProfile.SENS : grp === 'goal' ? XRayProfile.FOCUS : XRayProfile.GOALS;
       g.innerHTML = '';
       if (grp === 'goal') {
+        const sel = () => (draft.focus && draft.focus.length ? draft.focus : ['longevity']);
+        const paint = () => g.querySelectorAll('.tgl').forEach(x => { const v = sel().includes(x.dataset.id); x.setAttribute('aria-pressed', v); x.setAttribute('aria-checked', v); });
         src.forEach(o => {
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'tgl press'; b.dataset.id = o.id; b.setAttribute('role', 'radio');
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'tgl press'; b.dataset.id = o.id; b.setAttribute('role', 'checkbox');
           b.innerHTML = '<span class="e"></span><span class="tx"><span class="l"></span><span class="d"></span></span><span class="chk"></span>';
-          b.querySelector('.e').textContent = o.emoji; b.querySelector('.l').textContent = o.label + (o.id === 'longevity' ? ' (default)' : ''); b.querySelector('.d').textContent = o.desc;
-          const on = (draft.goal || 'longevity') === o.id; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on);
-          b.addEventListener('click', () => { haptic(); draft.goal = o.id; draft.goals = o.id === 'pregnancy' ? ['pregnancy'] : []; document.querySelectorAll('[data-group="goal"] .tgl').forEach(x => { const v = x.dataset.id === o.id; x.setAttribute('aria-pressed', v); x.setAttribute('aria-checked', v); }); renderGoal(draft.goal); });
+          b.querySelector('.e').textContent = o.emoji; b.querySelector('.l').textContent = o.label; b.querySelector('.d').textContent = o.desc;
+          b.addEventListener('click', () => {
+            haptic(); const cur = (draft.focus || []).slice(), on = !cur.includes(o.id);
+            draft.focus = on ? cur.concat(o.id) : cur.filter(x => x !== o.id);
+            draft.goal = draft.focus.find(x => x !== 'longevity') || 'longevity'; draft.goals = draft.focus.filter(x => x !== 'longevity'); paint();
+          });
           g.appendChild(b);
         });
-        return;
+        paint(); return;
       }
       src.forEach(o => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'tgl press';
@@ -929,9 +960,18 @@
   function blobOf(canvas) { return new Promise(res => canvas.toBlob(b => res(b), 'image/png')); }
   function storyCanvas() {
     const c = $('story');
-    const goal = XRayProfile.get().goal, sc = current.sc; let goalPill = null;
-    if (goal === 'pregnancy') goalPill = { text: 'Pregnancy lens · ' + sc.pregLens.label, color: sc.pregLens.level === 'red' ? '#ff453a' : sc.pregLens.level === 'amber' ? '#ffb340' : '#30d158' };
-    else if ((goal === 'muscle' || goal === 'weight') && sc.goals && sc.goals[goal]) goalPill = { text: (goal === 'muscle' ? 'Build muscle ' : 'Lose weight ') + sc.goals[goal].score + ' · ' + sc.goals[goal].band.name, color: sc.goals[goal].band.color };
+    const goals = XRayProfile.effective().filter(g => g !== 'longevity'), sc = current.sc; let goalPill = null;
+    if (goals.length) {
+      const parts = [], cols = [];
+      goals.forEach(g => {
+        if (g === 'pregnancy') { parts.push('Pregnancy ' + sc.pregLens.label); cols.push(sc.pregLens.level === 'red' ? 0 : sc.pregLens.level === 'amber' ? 40 : 100); }
+        else if (sc.goals && sc.goals[g]) { parts.push((g === 'muscle' ? 'Muscle ' : 'Weight ') + sc.goals[g].score); cols.push(sc.goals[g].score); }
+      });
+      if (parts.length) {
+        const worst = Math.min.apply(null, cols), col = worst >= 80 ? '#30d158' : worst >= 60 ? '#a3d930' : worst >= 40 ? '#ffd60a' : worst >= 20 ? '#ff9f0a' : '#ff453a';
+        goalPill = { text: goals.length > 1 ? 'My goals · ' + parts.join(' · ') : (goals[0] === 'pregnancy' ? 'Pregnancy lens · ' + sc.pregLens.label : (goals[0] === 'muscle' ? 'Build muscle ' : 'Lose weight ') + sc.goals[goals[0]].score + ' · ' + sc.goals[goals[0]].band.name), color: col };
+      }
+    }
     XRayRender.drawStory(c, Object.assign({}, current.opt, { goalPill, title: (current.opt.lib && current.opt.lib.name) || current.p.product_name, fact: verdictLine(current.p, current.result, current.sc), url: SITE.replace(/^https?:\/\//, '').replace(/\/$/, '') }));
     return c;
   }
@@ -1111,16 +1151,12 @@
     $('carousel').addEventListener('click', e => { if (!lib && e.target.closest('.cimg')) lookup('038000138416'); });
   })();
   $('stopBtn').addEventListener('click', stopScan);
-  $('scanType').addEventListener('click', () => { stopScan(); openSheet('typeSheet'); setTimeout(() => $('codeInput').focus(), 300); });
-  $('typeOpen').addEventListener('click', () => { openSheet('typeSheet'); setTimeout(() => $('codeInput').focus(), 300); });
-  $('foodOpen').addEventListener('click', () => { renderFoods($('foodSearch').value); openSheet('foodSheet'); });
-  $('labelOpen').addEventListener('click', () => { openSheet('labelSheet'); XRayLabel.getWorker().catch(() => {}); });
   $('howOpen').addEventListener('click', () => openSheet('howSheet'));
   $('howOpen2').addEventListener('click', () => openSheet('howSheet'));
   document.querySelectorAll('[data-about]').forEach(b => b.addEventListener('click', () => openSheet('aboutSheet')));
   $('backBtn').addEventListener('click', () => { haptic(); if (cameFrom.view === 'lists') { listKind = cameFrom.kind || 'history'; renderList(); show('lists'); } else show('home'); try { history.replaceState(null, '', location.pathname); } catch (e) {} });
   $('manualForm').addEventListener('submit', e => { e.preventDefault(); lookup($('codeInput').value); });
-  ['fileInput', 'fileInput2'].forEach(id => $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) decodeFile(f); e.target.value = ''; }));
+  ['fileInput', 'fileInput2', 'fileInput3'].forEach(id => $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) decodeFile(f); e.target.value = ''; }));
   $('shareBtn').addEventListener('click', share); $('shareTop').addEventListener('click', share); $('copyLink').addEventListener('click', copyLink);
   $('saveBtn').addEventListener('click', save);
   $('labelFiles').addEventListener('change', e => {

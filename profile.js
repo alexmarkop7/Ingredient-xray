@@ -32,21 +32,35 @@
   ];
   // Main focus: Longevity is always the big score; the focus adds a smaller second score (or the pregnancy lens).
   const FOCUS = [
-    { id: 'longevity', label: 'Longevity', emoji: '🧬', desc: 'The main 0–100 score. Default.' },
+    { id: 'longevity', label: 'Longevity', emoji: '🧬', desc: 'The big 0–100 score is always shown. Tick to also weigh it in swaps.' },
     { id: 'muscle', label: 'Build muscle', emoji: '💪', desc: 'Protein per serving and per 100 kcal' },
     { id: 'weight', label: 'Lose weight', emoji: '⚖️', desc: 'Fiber + protein per calorie, low energy density' },
     { id: 'pregnancy', label: 'Pregnancy', emoji: '🤰', desc: 'Safety flags plus folate, iron, choline, DHA' },
   ];
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } }
-  function save(p) { p.goals = p.goal === 'pregnancy' ? ['pregnancy'] : [];  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
+  // v12.2: goals are multi-select. p.focus = any of longevity / muscle / weight / pregnancy (empty = longevity only).
+  // p.goal (first selected) and p.goals (selected ids without longevity) are kept in sync for older code paths.
+  const FOCUS_IDS = ['longevity', 'muscle', 'weight', 'pregnancy'];
+  function normFocus(p) {
+    let f = Array.isArray(p.focus) ? p.focus.filter(x => FOCUS_IDS.includes(x)) : null;
+    if (!f) {   // migrate the old single choice (p.goal) and the old goals list
+      f = [];
+      if (p.goal && p.goal !== 'longevity' && FOCUS_IDS.includes(p.goal)) f.push(p.goal);
+      else if (!p.goal || p.goal === 'longevity') { const g = p.goals || []; if (g.includes('pregnancy')) f.push('pregnancy'); else if (g.includes('weight')) f.push('weight'); }
+    }
+    f = FOCUS_IDS.filter(x => f.includes(x));   // stable order
+    return f;
+  }
+  function effective(p) { p = p || get(); const f = (p.focus || []).slice(); return f.length ? f : ['longevity']; }
+  function save(p) { p.focus = normFocus(p); p.goal = effective(p).find(x => x !== 'longevity') || 'longevity'; p.goals = p.focus.filter(x => x !== 'longevity'); try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
   function empty() { return { allergies: [], sens: [], goals: [], goal: 'longevity', customAllergies: [], customSens: [], done: false }; }
   function get() {
     const p = Object.assign(empty(), load() || {});
-    if (!FOCUS.some(f => f.id === p.goal)) p.goal = (p.goals || []).includes('pregnancy') ? 'pregnancy' : (p.goals || []).includes('weight') ? 'weight' : 'longevity';
+    p.focus = normFocus(p); p.goal = effective(p).find(x => x !== 'longevity') || 'longevity'; p.goals = p.focus.filter(x => x !== 'longevity');
     return p;
   }
   function hasFlags(p) { p = p || get(); return !!(p.allergies.length || p.sens.length || p.customAllergies.length || p.customSens.length); }
-  function wantsPregnancy(p) { p = p || get(); return p.goal === 'pregnancy' || p.goals.includes('pregnancy'); }
+  function wantsPregnancy(p) { p = p || get(); return (p.focus || []).includes('pregnancy'); }
 
   function check(product, est) {
     const p = get(), out = [];
@@ -78,5 +92,5 @@
     out.sort((a, b) => (a.level === 'red' ? 0 : 1) - (b.level === 'red' ? 0 : 1));
     return out;
   }
-  root.XRayProfile = { ALLERGENS, SENS, GOALS, FOCUS, get, save, empty, hasFlags, wantsPregnancy, check, KEY };
+  root.XRayProfile = { ALLERGENS, SENS, GOALS, FOCUS, effective, get, save, empty, hasFlags, wantsPregnancy, check, KEY };
 })(typeof self !== 'undefined' ? self : this);

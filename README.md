@@ -30,6 +30,12 @@ Playful Round style: cream background, a big round yellow Scan button, two equal
 
 ---
 
+## v12.2 changes
+- **Scanner buttons fixed**: the close and photo buttons used `color: var(--ink)`, which is cream in dark mode, on a white pill, so they rendered blank. They now use a fixed dark ink, an SVG close icon, and `color-scheme: light` on the scanner. Same class of bug fixed for the Scan disc and checklist pills.
+- **One way in**: the home screen has only Scan (plus a native-only "Choose a photo" link). Fresh foods, Type code and Label photo were removed from the UI. Photos are read for a barcode first, then fall back to label OCR.
+- **Multi-select goals**: Longevity, Build muscle, Lose weight, Pregnancy can be combined (`profile.js` `focus` array, migrated from the old single `goal`). Verdict line, goal cards, swaps (`similar.js`) and the share story use all selected goals. Core scores are unchanged.
+- Light-mode score colours darkened to pass WCAG AA. Audit: `tools/v12audit.py` (0 issues light and dark).
+
 ## v12.1 features
 - **History / Favorites / My pantry**: bottom tab bar, all stored in `localStorage` (`xray.hist.v1`, `xray.fav.v1`, `xray.pantry.v1`). Swipe left or Edit to remove, Clear all.
 - **Ingredient glossary**: `lib/glossary.json` (built from `scripts/glossary_src.py`, 180+ entries) + `glossary.js`. Tap an ingredient chip, a row in Details, or a layer/label on the X-ray.

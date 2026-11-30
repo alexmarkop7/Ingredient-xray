@@ -154,7 +154,7 @@ Apple rejects apps that are "just a website in a wrapper" (Guideline 4.2). X-Ray
 - **Not a wrapper around a live site.** All web files are packaged inside the app (`capacitor.config.json` has no `server.url`), and it launches and works with no internet.
 - **A native barcode scanner** (Google ML Kit, full-screen native camera UI), used instead of the web camera. Real-time scanning is the core of the app, so the core feature is native.
 - **Works offline**: 80+ products with scores, X-ray posters, swaps and photos are bundled.
-- **On-device label reading** (OCR), native camera/photo permissions, the native iOS share sheet, an About screen with licenses, a first-launch onboarding, and personalization saved on device.
+- **On-device photo reading** (barcode from a chosen photo, and OCR of an ingredient label), native camera/photo permissions, the native iOS share sheet, an About screen with licenses, a first-launch onboarding, and personalization saved on device.
 - The **App Review notes** in `LISTING.md` tell the reviewer exactly how to see all of this without a barcode.
 
 If Apple still rejects under 4.2: don't panic and don't resubmit blindly. Reply in the Resolution Center explaining the above (offline library, native scanner, on-device OCR), and tell me. Extra native features I can add if needed: real haptics (Capacitor Haptics plugin), home-screen quick actions ("Scan"), a Spotlight/Siri shortcut, a home-screen widget, or a saved-history tab. Each strengthens the case.

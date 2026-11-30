@@ -62,7 +62,7 @@ b, strong { font-weight: 600; }
 
 /* giant round scan button */
 .scanhero { display: flex; flex-direction: column; align-items: center; padding: 50px 0 0; }
-.bigscan { position: relative; width: 204px; height: 204px; border-radius: 50%; color: var(--ink); isolation: isolate; margin-bottom: 14px; }
+.bigscan { position: relative; width: 204px; height: 204px; border-radius: 50%; color: #26211C; isolation: isolate; margin-bottom: 14px; }
 .bigscan .halo { position: absolute; inset: -20px; border-radius: 50%; background: rgba(255,210,63,.24); z-index: -2; }
 .bigscan .dash { position: absolute; inset: -40px; border-radius: 50%; border: 2px dashed rgba(232,180,0,.5); z-index: -2; animation: spinSlow 40s linear infinite; }
 .bigscan .disc { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #FFE27A 0, var(--y) 55%); box-shadow: 0 12px 0 var(--y-d), 0 22px 34px rgba(200,150,0,.28); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: transform .25s var(--spring), box-shadow .25s; }
@@ -345,14 +345,15 @@ td:nth-child(n+2), th:nth-child(n+2) { text-align: right; white-space: nowrap; f
 .disclaim { text-align: center; font-size: 12.5px; color: var(--ink3); margin: 8px 0 18px; }
 
 /* ================= scanner ================= */
-.scanner { position: fixed; inset: 0; z-index: 50; background: #000; animation: fadeIn .3s; }
+.scanner { position: fixed; inset: 0; z-index: 50; background: #000; color-scheme: light; color: #fff; animation: fadeIn .3s; }
 .scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .reticle { position: absolute; left: 50%; top: 45%; width: min(78vw, 340px); height: 200px; transform: translate(-50%, -50%); border-radius: 36px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); border: 4px solid var(--y); overflow: hidden; }
 .reticle .line { position: absolute; left: 8%; right: 8%; height: 4px; border-radius: 2px; background: var(--y); box-shadow: 0 0 16px var(--y); animation: sweep 1.8s ease-in-out infinite alternate; }
 @keyframes sweep { from { top: 12%; } to { top: 86%; } }
 .scantop { position: absolute; top: calc(env(safe-area-inset-top) + 14px); left: 16px; }
 .scanbottom { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 28px); display: flex; justify-content: center; gap: 14px; }
-.roundbtn { height: 50px; min-width: 50px; padding: 0 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); font-weight: 600; font-size: 16px; background: rgba(255,255,255,.92); cursor: pointer; }
+.roundbtn { height: 50px; min-width: 50px; padding: 0 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: #26211C; -webkit-text-fill-color: #26211C; font-weight: 600; font-size: 16px; background: rgba(255,255,255,.95); box-shadow: 0 2px 14px rgba(0,0,0,.35); cursor: pointer; }
+.roundbtn svg { width: 22px; height: 22px; display: block; }
 .roundbtn.wide { min-width: 112px; }
 
 /* ================= sheets ================= */
@@ -541,3 +542,15 @@ body:not([data-view="home"]):not([data-view="lists"]) .tabbar, body.sheet-open .
 .bestswap .bk, .bestswap .why { opacity: 1; }
 :root[data-theme="dark"] .toast.err { color: var(--ink); }
 .sbub { color: var(--ci, var(--c, var(--ink))); }
+:root[data-theme="dark"] .ckpill i { color: #12100d; }
+
+/* v12.2: scanner photo pill + native-only "Choose a photo" link (the iOS scanner has no gallery button of its own) */
+.roundbtn.photo { gap: 9px; min-width: 190px; height: 54px; font-size: 17px; padding: 0 24px; }
+.roundbtn.photo span { color: #26211C; -webkit-text-fill-color: #26211C; }
+.photolink { display: none; align-items: center; gap: 7px; margin-top: 4px; padding: 8px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; color: var(--ink); background: var(--card); border: 2px solid var(--line); cursor: pointer; }
+.native .photolink { display: inline-flex; }
+.goalline { margin: -4px 4px 12px; font-size: 14.5px; line-height: 1.4; color: var(--ink2); }
+.goalline::before { content: "🎯 "; }
+#goalCards .goalcard { margin-bottom: 12px; }
+#goalDetail h4 { margin: 14px 0 6px; }
+:root:not([data-theme="dark"]) .cbadge i { color: #594F45; }
