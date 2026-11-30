@@ -30,6 +30,12 @@ Playful Round style: cream background, a big round yellow Scan button, two equal
 
 ---
 
+## v12.1 features
+- **History / Favorites / My pantry**: bottom tab bar, all stored in `localStorage` (`xray.hist.v1`, `xray.fav.v1`, `xray.pantry.v1`). Swipe left or Edit to remove, Clear all.
+- **Ingredient glossary**: `lib/glossary.json` (built from `scripts/glossary_src.py`, 180+ entries) + `glossary.js`. Tap an ingredient chip, a row in Details, or a layer/label on the X-ray.
+- **Dark mode**: follows the system; About > Appearance has System / Light / Dark (`xray.theme`).
+- **Find it at**: `stores.js` is the ONE place to add affiliate parameters (`affiliate` map) and to switch on the disclosure line (`disclose`).
+
 ## iOS app (App Store build)
 
 The same web app is packaged as an iPhone app with [Capacitor](https://capacitorjs.com). Everything is bundled inside the app (no remote site), so the built-in library works offline.

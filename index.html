@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF8EA">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<script>
+/* theme first, before paint: saved choice (light / dark / system) else the system setting */
+(function(){var p='system';try{p=localStorage.getItem('xray.theme')||'system'}catch(e){}
+var d=p==='dark'||(p!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
+document.documentElement.setAttribute('data-theme',d?'dark':'light');
+var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',d?'#17130F':'#FFF8EA');})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -31,9 +38,9 @@
 <link rel="alternate icon" href="favicon.ico?v=10" sizes="48x48">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=10">
 <link rel="preload" href="fredoka.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=12.0.0">
+<link rel="stylesheet" href="styles.css?v=12.1.0">
 </head>
-<body>
+<body data-view="home">
 <!-- HOME -->
 <main id="home" class="view active">
   <header class="toprow">
@@ -73,23 +80,45 @@
       <div class="pstrip" id="popularList"></div>
     </section>
     <section class="recent" id="recentGroup" hidden>
-      <div class="rhead"><h2>My foods</h2><button class="link tiny" id="clearRecent">Clear</button></div>
+      <div class="rhead"><h2>Recent</h2><button class="link tiny" id="seeAll">See all</button></div>
       <ul class="rlist" id="recentList"></ul>
     </section>
     <footer class="foot"><button class="link tiny" id="howOpen">How we score</button> · <button class="link tiny" id="aboutOpen" data-about>About &amp; privacy</button><p class="disclaim home">Informational only, not medical advice.</p></footer>
   </div>
 </main>
 
+<!-- MY FOODS (history / favorites / pantry) -->
+<main id="lists" class="view">
+  <div class="lhead"><h1 id="listTitle">History</h1><div class="acts"><button class="chipbtn" id="listEdit" aria-pressed="false">Edit</button><button class="chipbtn danger" id="listClear" hidden>Clear all</button></div></div>
+  <p class="lsub" id="listSub"></p>
+  <div class="summary" id="listSummary" hidden></div>
+  <ul class="mylist" id="myList"></ul>
+  <div class="lempty" id="listEmpty" hidden><div class="big" id="emptyEmoji">🕘</div><h2 id="emptyTitle"></h2><p id="emptyText"></p><button class="btn primary press" id="emptyGo">Scan something</button></div>
+  <p class="disclaim home">Saved on this device only. Informational only, not medical advice.</p>
+</main>
+
+<nav class="tabbar" id="tabbar" aria-label="Main">
+  <button class="tab press" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.8V20h12V9.8"/></g></svg>Home</button>
+  <button class="tab press" data-tab="history"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g></svg>History</button>
+  <button class="tab press" data-tab="favorites"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.7 8 3.5 5 6.6 5c2 0 3.5 1.1 5.4 3.2C13.9 6.1 15.4 5 17.4 5c3.1 0 4.9 3 3.8 6.1-1.7 4.8-9.2 9.4-9.2 9.4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>Favorites</button>
+  <button class="tab press" data-tab="pantry"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M3 4h18v5H3z"/><path d="M10 13h4"/></g></svg>Pantry</button>
+</nav>
+
 <!-- RESULT -->
 <section id="result" class="view" aria-live="polite">
   <nav class="navbar material">
     <button class="navbtn press" id="backBtn" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="navtitle"><span id="navTitle"></span><small id="pBrand"></small></div>
-    <button class="navbtn press" id="shareTop" aria-label="Share"><svg viewBox="0 0 24 24" width="21" height="21"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></g></svg></button>
+    <div class="navright"><button class="navbtn press fav" id="favTop" aria-label="Add to favorites" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.7 8 3.5 5 6.6 5c2 0 3.5 1.1 5.4 3.2C13.9 6.1 15.4 5 17.4 5c3.1 0 4.9 3 3.8 6.1-1.7 4.8-9.2 9.4-9.2 9.4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></svg></button><button class="navbtn press" id="shareTop" aria-label="Share"><svg viewBox="0 0 24 24" width="21" height="21"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></g></svg></button></div>
   </nav>
   <div class="rscroll">
     <div class="prod" hidden><div class="thumb" id="thumb"></div><div class="prodtext"><div class="pname" id="pName"></div></div></div>
-    <div class="herocard" id="heroCard"><canvas id="hero" width="1080" height="1000" aria-label="X-ray: the product next to a clear replica filled with its ingredients by weight"></canvas></div>
+    <div class="herocard" id="heroCard"><canvas id="hero" width="1080" height="1000" aria-label="X-ray: the product next to a clear replica filled with its ingredients by weight. Tap a layer to learn about it."></canvas></div>
+    <p class="herohint" id="heroHint">Tap a layer or label to see what it is</p>
+    <div class="saverow">
+      <button class="savebtn press" id="favBtn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.7 8 3.5 5 6.6 5c2 0 3.5 1.1 5.4 3.2C13.9 6.1 15.4 5 17.4 5c3.1 0 4.9 3 3.8 6.1-1.7 4.8-9.2 9.4-9.2 9.4z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></svg><span>Favorite</span></button>
+      <button class="savebtn press" id="pantryBtn" aria-pressed="false"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M3 4h18v5H3z"/><path d="M10 13h4"/></g></svg><span>In my pantry</span></button>
+    </div>
 
     <div class="scorecard" id="scoreCard">
       <div class="rings">
@@ -195,6 +224,17 @@
     <section class="card simcard" id="simCard" hidden>
       <div class="simhead"><h4>Similar products</h4><span class="fine">Same category</span></div>
       <div class="simrow" id="simRow"></div>
+    </section>
+
+    <section class="card" id="ingCard" hidden>
+      <div class="chead"><h4>Ingredients</h4><span class="fine">Tap one to learn about it</span></div>
+      <div class="ingchips" id="ingChips"></div>
+    </section>
+
+    <section class="card findcard" id="findCard" hidden>
+      <div class="chead"><h4>Find it at</h4><span class="fine">Opens a search</span></div>
+      <div class="storerow" id="storeRow"></div>
+      <p class="fine" id="storeNote" hidden>Some links may earn X-Ray Eats a small commission at no cost to you.</p>
     </section>
 
     <details class="card details" id="details">
@@ -321,15 +361,27 @@
   <h2>About X-Ray Eats</h2>
   <div class="how">
     <p class="callout warn"><b>Informational only. Not medical advice.</b> X-Ray Eats estimates what is in a food and scores it from public data. It does not diagnose, treat or prevent anything, and it is not a substitute for a doctor, dietitian or the product's own label. Allergy and pregnancy flags can miss things: always read the package.</p>
+    <h3>Appearance</h3>
+    <div class="seg" id="themeSeg" role="group" aria-label="Appearance"><button data-theme-pref="system" aria-pressed="true">System</button><button data-theme-pref="light" aria-pressed="false">☀️ Light</button><button data-theme-pref="dark" aria-pressed="false">🌙 Dark</button></div>
+    <p class="fine">System follows your phone's light or dark setting.</p>
     <h3>Food data</h3>
     <p class="fine">Product names, ingredients, nutrition facts and photos come from <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a>, a free, open database built by volunteers. The data is available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) v1.0</a>; individual contents are under the <a href="https://opendatacommons.org/licenses/dbcl/1-0/" target="_blank" rel="noopener">Database Contents License</a>, and product images are <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. © Open Food Facts contributors. Entries can be incomplete or out of date; you can fix them at openfoodfacts.org. Typical compositions of whole foods are based on USDA FoodData Central.</p>
     <h3>Your privacy</h3>
-    <p class="fine">No account, no sign-up. Your allergies, preferences and recent scans stay on this device. Looking up a new barcode or searching sends only that barcode number or search text to Open Food Facts. Photos of labels are read on your device and never uploaded.</p>
+    <p class="fine">No account, no sign-up. Your allergies, preferences, scan history, favorites and pantry stay on this device. Looking up a new barcode or searching sends only that barcode number or search text to Open Food Facts. Photos of labels are read on your device and never uploaded.</p>
     <div class="arow2"><a class="btn secondary press" href="https://alexmarkop7.github.io/Ingredient-xray/privacy.html" target="_blank" rel="noopener">Privacy policy</a><a class="btn secondary press" href="https://alexmarkop7.github.io/Ingredient-xray/support.html" target="_blank" rel="noopener">Support</a></div>
     <h3>Credits</h3>
     <p class="fine">Barcode reading: Google ML Kit (on device) and ZXing. Label reading: Tesseract OCR (Apache 2.0). App shell: Capacitor (MIT). Fonts: Fredoka, Anton and Inter (SIL Open Font License). Brand names and logos belong to their owners; X-Ray Eats is not affiliated with or endorsed by any brand, retailer, researcher or organization named in the app.</p>
-    <p class="fine" id="aboutVer">Version 1.0</p>
+    <p class="fine" id="aboutVer">Version 12.1.0</p>
   </div>
+  <button class="btn secondary press block" data-close>Done</button>
+</div>
+
+<div class="sheet tall" id="ingSheet" hidden>
+  <div class="grabber"></div>
+  <h2 id="ingName"></h2>
+  <span class="gtype" id="ingType" hidden></span>
+  <div id="ingBody"></div>
+  <p class="gdisc" id="ingDisc">General information, not medical advice. Ask a doctor or dietitian about your own needs.</p>
   <button class="btn secondary press block" data-close>Done</button>
 </div>
 
@@ -399,14 +451,16 @@
 <canvas id="story" width="1080" height="1920" hidden></canvas>
 
 <!-- zxing (barcode fallback) and tesseract (label reader) load on demand -->
-<script src="analytics.js?v=12.0.0"></script>
-<script src="estimator.js?v=12.0.0"></script>
-<script src="label.js?v=12.0.0"></script>
-<script src="score.js?v=12.0.0"></script>
-<script src="profile.js?v=12.0.0"></script>
-<script src="foods.js?v=12.0.0"></script>
-<script src="similar.js?v=12.0.0"></script>
-<script src="render.js?v=12.0.0"></script>
-<script src="app.js?v=12.0.0"></script>
+<script src="analytics.js?v=12.1.0"></script>
+<script src="estimator.js?v=12.1.0"></script>
+<script src="label.js?v=12.1.0"></script>
+<script src="score.js?v=12.1.0"></script>
+<script src="profile.js?v=12.1.0"></script>
+<script src="foods.js?v=12.1.0"></script>
+<script src="similar.js?v=12.1.0"></script>
+<script src="glossary.js?v=12.1.0"></script>
+<script src="stores.js?v=12.1.0"></script>
+<script src="render.js?v=12.1.0"></script>
+<script src="app.js?v=12.1.0"></script>
 </body>
 </html>

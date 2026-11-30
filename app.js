@@ -29,11 +29,33 @@
   }
   function toast(msg) { setStatus(msg); toastTimer = setTimeout(() => { $('status').hidden = true; }, 3500); }
   const fontsReady = Promise.all([document.fonts.load('600 60px Fredoka'), document.fonts.load('500 25px Fredoka'), document.fonts.load('400 20px Fredoka')]).catch(() => {});
-  const tone = c => XRayTone(c);
+  // ---------- theme (v12.1): follows the system unless the user picks Light or Dark in About ----------
+  const THEME_KEY = 'xray.theme', mqDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const themePref = () => { try { return localStorage.getItem(THEME_KEY) || 'system'; } catch (e) { return 'system'; } };
+  const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+  const hexMix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v * (1 - k) + B[i] * k).toString(16).padStart(2, '0')).join(''); };
+  // score colors for dark surfaces: a lighter ink on a deep tint of the same hue
+  const tone = c => { const t = XRayTone(c); return isDark() ? { c: hexMix(t.c, '#ffffff', .4), s: hexMix(t.c, '#241F19', .82) } : t; };
+  function applyTheme(fromUser) {
+    const pref = themePref(), dark = pref === 'dark' || (pref !== 'light' && mqDark && mqDark.matches), was = isDark();
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', dark ? '#17130F' : '#FFF8EA');
+    document.querySelectorAll('[data-theme-pref]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themePref === pref)));
+    if (dark !== was) {   // score colors are computed in JS, so repaint what is on screen
+      renderRecent(); if (typeof renderList === 'function' && $('lists').classList.contains('active')) renderList();
+      if (current && $('result').classList.contains('active')) present(current.p, current.result, current.img, Object.assign({}, current.over, { _re: true }));
+    }
+  }
+  if (mqDark) (mqDark.addEventListener ? mqDark.addEventListener('change', () => { if (themePref() === 'system') applyTheme(); }) : mqDark.addListener(() => { if (themePref() === 'system') applyTheme(); }));
+  document.querySelectorAll('[data-theme-pref]').forEach(b => b.addEventListener('click', () => { haptic(); try { localStorage.setItem(THEME_KEY, b.dataset.themePref); } catch (e) {} applyTheme(true); }));
 
   // ---------- views & sheets ----------
+  let curView = 'home', cameFrom = { view: 'home' }, listKind = 'history';
   function show(view) {
-    ['home', 'result'].forEach(v => $(v).classList.toggle('active', v === view));
+    if (view === 'result' && curView !== 'result') cameFrom = { view: curView, kind: listKind };
+    curView = view; document.body.dataset.view = view;
+    ['home', 'lists', 'result'].forEach(v => $(v).classList.toggle('active', v === view));
+    document.querySelectorAll('.tab').forEach(t => { const on = view === 'home' ? t.dataset.tab === 'home' : view === 'lists' && t.dataset.tab === listKind; if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
     window.scrollTo(0, 0);
   }
   let openSheetEl = null;
@@ -211,6 +233,89 @@
     try { history.replaceState(null, '', '?food=' + id); } catch (e) {}
   }
 
+  // ---------- ingredient glossary (v12.1) ----------
+  const cap = t => String(t || '').replace(/^\s+/, '').replace(/^./, c => c.toUpperCase());
+  const gnoise = n => XRayGloss.ready && XRayGloss.lookup(n).how === 'noise';
+  function splitIng(name) {
+    const seen = new Set(), out = [];
+    String(name || '').replace(/\s*\+\s*\d*\s*more\b/ig, '').split(/[,;()\[\]]/).forEach(t => { t = t.trim().replace(/^(and|or|contains|including|includes)\s+/i, '').replace(/[.:]+$/, '').trim(); const k = t.toLowerCase(); if (t.length > 1 && !seen.has(k) && !gnoise(t)) { seen.add(k); out.push(t); } });
+    return out;
+  }
+  let ingStack = [];
+  function openIngredient(name, opts) {
+    opts = opts || {}; name = String(name || '').trim(); if (!name) return;
+    if (!XRayGloss.ready) { XRayGloss.load().then(() => openIngredient(name, opts)).catch(() => { toast('Ingredient notes are unavailable right now'); }); return; }
+    haptic(); ingStack = opts.keep ? ingStack : []; ingStack.push({ name, opts }); renderIngSheet();
+    if (!openSheetEl || openSheetEl.id !== 'ingSheet') { const keep = ingStack; openSheet('ingSheet'); ingStack = keep; }
+    $('ingSheet').scrollTop = 0;
+  }
+  function gblock(h, t, cls) { const d = document.createElement('div'); d.className = 'gblock' + (cls ? ' ' + cls : ''); const e = document.createElement('h3'); e.textContent = h; const p = document.createElement('p'); p.textContent = t; d.append(e, p); return d; }
+  function chipsFor(list) {
+    const w = document.createElement('div'); w.className = 'gchips';
+    list.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ingchip press'; b.textContent = cap(n); b.addEventListener('click', () => openIngredient(n, { keep: true })); w.appendChild(b); });
+    return w;
+  }
+  function renderIngSheet() {
+    const { name, opts } = ingStack[ingStack.length - 1], body = $('ingBody'); body.innerHTML = '';
+    const typeEl = $('ingType'); typeEl.hidden = true;
+    if (ingStack.length > 1) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chipbtn'; b.textContent = '← Back'; b.style.marginBottom = '10px'; b.addEventListener('click', () => { haptic(); ingStack.pop(); renderIngSheet(); $('ingSheet').scrollTop = 0; }); body.appendChild(b); }
+    const parts = opts.members || splitIng(name), head = name.indexOf('(') > 0 ? name.split('(')[0].trim() : '';
+    const hl = XRayGloss.ready && head ? XRayGloss.lookup(head) : { how: 'unknown' };
+    const headKnown = hl.entry && (hl.how === 'exact' || hl.how === 'partial');
+    if (parts.length > 1 && !headKnown && !opts.single) {   // a group (the "Other" layer or a compound ingredient): list what it holds
+      $('ingName').textContent = cap(opts.title || shortLabel(name));
+      body.appendChild(gblock('What this is', opts.title ? 'A group of smaller ingredients. Tap one to learn about it.' : 'A mixed ingredient made of the parts below. Tap one to learn about it.'));
+      body.appendChild(chipsFor(parts)); return;
+    }
+    const L = XRayGloss.ready ? XRayGloss.lookup(headKnown ? head : (parts.length === 1 ? parts[0] : name)) : { how: 'unknown' }, e = L.entry;
+    if (e && (L.how === 'exact' || L.how === 'partial' || L.how === 'category')) {
+      $('ingName').textContent = L.how === 'category' ? cap(head || name) : e.n; typeEl.textContent = e.t; typeEl.hidden = false;
+      body.appendChild(gblock('What it is', e.w)); body.appendChild(gblock('Why it\u2019s used', e.y));
+      if (e.c) body.appendChild(gblock('Worth knowing', e.c, 'note'));
+      if (L.how === 'category') { const p = document.createElement('p'); p.className = 'fine'; p.textContent = 'This is a general description for this type of ingredient, not about this exact product.'; body.appendChild(p); }
+      else if (L.how === 'partial' && e.n.toLowerCase() !== name.toLowerCase()) { const p = document.createElement('p'); p.className = 'fine'; p.textContent = `Listed on the label as \u201c${shortLabel(name)}\u201d.`; body.appendChild(p); }
+      if (headKnown && parts.length > 1) { const rest = parts.filter(x => x.toLowerCase() !== head.toLowerCase()); if (rest.length) { body.appendChild(gblock('Also in this ingredient', 'Tap one to learn about it.')); body.appendChild(chipsFor(rest)); } }
+    } else {
+      $('ingName').textContent = cap(shortLabel(name));
+      body.appendChild(gblock('What it is', 'We don\u2019t have a plain-English note for this one yet.'));
+      const p = document.createElement('p'); p.className = 'fine'; p.textContent = 'It may be a brand-specific blend or a less common ingredient. The product\u2019s own label or its Open Food Facts page has more detail.'; body.appendChild(p);
+    }
+  }
+  const shortLabel = t => { t = String(t); return t.length > 70 ? t.slice(0, 67).trim() + '\u2026' : t; };
+  function renderIngredients(p, r) {
+    const card = $('ingCard'), box = $('ingChips'); box.innerHTML = '';
+    const names = []; const seen = new Set();
+    if (!(p._whole || r.whole) && r.items) r.items.forEach(it => { const n = String(it.name || '').trim(), k = n.toLowerCase(); if (n && !seen.has(k) && !gnoise(n)) { seen.add(k); names.push(n); } });
+    card.hidden = !names.length; if (!names.length) return;
+    names.slice(0, 40).forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ingchip press'; b.textContent = cap(n); b.addEventListener('click', () => openIngredient(n)); box.appendChild(b); });
+  }
+  function heroTap(ev) {
+    const cv = $('hero'), hits = cv._hits || []; if (!hits.length || !current) return;
+    const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * cv.width / r.width, y = (ev.clientY - r.top) * cv.height / r.height;
+    const h = hits.find(h => x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1); if (!h) return;
+    const items = (current.result && current.result.items) || [];
+    let members = null;
+    if (h.members && h.members.length > 1) members = h.members.map(i => (items.find(it => it.idx === i) || items[i] || {}).name).filter(Boolean);
+    if (members && members.length > 1) openIngredient(h.name, { members, title: h.name });
+    else if (h.members && h.members.length === 1) { const it = items.find(it => it.idx === h.members[0]) || items[h.members[0]]; openIngredient(it ? it.name : h.name); }
+    else openIngredient(h.name);
+  }
+  $('hero').addEventListener('click', heroTap); $('hero').classList.add('tappable');
+  XRayGloss.load().then(() => { if (current && $('result').classList.contains('active')) renderIngredients(current.p, current.result); }).catch(() => {});
+
+  // ---------- "Find it at" (config lives in stores.js) ----------
+  function renderStores(p) {
+    const card = $('findCard'), row = $('storeRow'); row.innerHTML = '';
+    const name = p && !p._whole && !p._fromLabel ? String(p.product_name || '').trim() : '';
+    card.hidden = !name; if (!name) return;
+    XRayStores.links(name).forEach(l => {
+      const a = document.createElement('a'); a.className = 'storebtn press'; a.href = l.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.dataset.store = l.id;
+      a.innerHTML = '<span class="ic"></span><span class="nm"></span><span class="arr">\u2197</span>'; a.querySelector('.ic').textContent = l.mark; a.querySelector('.nm').textContent = l.name;
+      a.addEventListener('click', () => haptic()); row.appendChild(a);
+    });
+    $('storeNote').hidden = !XRayStores.disclose();
+  }
+
   // ---------- present ----------
   const BAND_LINES = { Thrive: 'A longevity staple. Eat freely.', Good: 'A solid everyday choice.', Okay: 'Fine sometimes. Check the flags.', Limit: 'Treat food. Keep portions small.', Avoid: 'Ultra-processed. Best skipped.' };
   async function present(p, result, img, over) {
@@ -221,7 +326,7 @@
     const opt = { product: p, result, image: img, headline, container, subtitle: over.subtitle, score: sc };
     await XRayRender.prepare(opt);
     XRayRender.draw($('poster'), opt);
-    current = { p, result, code: p.code, opt, sc, img };
+    current = { p, result, code: p.code, opt, sc, img, over, entry: makeEntry(p, sc, img) };
     // header
     let brand = p.brands && p.brands.split(',')[0].trim();
     if (brand && brand === brand.toUpperCase()) brand = brand.toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase());
@@ -268,6 +373,8 @@
     }));
     countUp($('scoreNum'), sc.score);
     if (sc.macros && sc.macros.ok) countUp($('macroNum'), sc.macros.score);
+    renderIngredients(p, result); renderStores(p); syncSave(); $('heroHint').hidden = !(($('hero')._hits || []).length);
+    if (over._re) { loadSimilar(); return; }
     haptic(20);
     saveRecent(p, sc, img);
     loadSimilar();
@@ -504,7 +611,7 @@
     $('confLine').textContent = `Confidence: ${r.confidence}.${span} Ranges are the middle 80% of compositions consistent with the label.`;
     r.items.forEach(it => {
       const tr = document.createElement('tr');
-      const nm = document.createElement('td'); nm.textContent = it.name;
+      const nm = document.createElement('td'); nm.textContent = it.name; nm.className = 'tapname'; nm.addEventListener('click', () => openIngredient(it.name));
       if (it.fixed != null) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'on label'; nm.appendChild(b); }
       const e = document.createElement('td'); e.textContent = it.est < 1 ? '<1%' : it.est.toFixed(it.est < 10 ? 1 : 0) + '%';
       const rg = document.createElement('td'); rg.textContent = it.fixed != null ? '—' : `${it.lo.toFixed(1)}–${it.hi.toFixed(1)}%`;
@@ -618,35 +725,127 @@
   $('editPrefs').addEventListener('click', openProfile);
   $('profileDone').addEventListener('click', () => { closeSheet(); haptic(20); });
 
-  // ---------- recent ----------
-  const RKEY = 'xray.recent.v2';
-  function getRecent() { try { return JSON.parse(localStorage.getItem(RKEY) || '[]'); } catch (e) { return []; } }
+  // ---------- my foods: history, favorites, pantry (all in localStorage on this device) ----------
+  const HKEY = 'xray.hist.v1', FKEY = 'xray.fav.v1', PKEY = 'xray.pantry.v1', OLDKEY = 'xray.recent.v2', HMAX = 200;
+  const KINDS = {
+    history:   { key: HKEY, title: 'History',  emoji: '🕘', empty: 'Nothing here yet', text: 'Every product you scan or open shows up here, newest first.', sub: n => `${n} product${n === 1 ? '' : 's'} you looked at, newest first` },
+    favorites: { key: FKEY, title: 'Favorites', emoji: '❤️', empty: 'No favorites yet', text: 'Tap the heart on any result to keep it here.', sub: n => `${n} favorite${n === 1 ? '' : 's'}` },
+    pantry:    { key: PKEY, title: 'My pantry', emoji: '🧺', empty: 'Your pantry is empty', text: 'On a result, tap “In my pantry” for things you keep at home.', sub: n => `${n} item${n === 1 ? '' : 's'} at home` }
+  };
+  function readList(key) { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function writeList(key, l) { try { localStorage.setItem(key, JSON.stringify(l)); return true; } catch (e) { return false; } }
+  function migrateOld() {   // v12.0 kept the last 20 in xray.recent.v2; carry them over once
+    try { if (localStorage.getItem(HKEY) != null) return; const old = JSON.parse(localStorage.getItem(OLDKEY) || '[]'); if (!Array.isArray(old) || !old.length) return; writeList(HKEY, old.map(x => Object.assign({}, x, { key: x.food ? 'food:' + x.food : x.label ? labelKey(x.label) : x.code }))); } catch (e) {}
+  }
+  const labelKey = p => { let h = 5381; const t = String((p && p.product_name) || '') + '|' + String((p && p.ingredients_text) || ''); for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return 'label:' + h.toString(36); };
+  const getRecent = () => readList(HKEY);
+  function makeEntry(p, sc, img) {
+    const m = sc.macros && sc.macros.ok ? sc.macros : null, t = Date.now();
+    return { key: p._food ? 'food:' + p._food.id : p._fromLabel ? labelKey(p) : p.code,
+      code: p.code, name: p.product_name || 'Label scan', brand: p._whole ? 'Whole food' : (p.brands || '').split(',')[0].trim(),
+      score: sc.score, color: sc.band.color, band: sc.band.name, macro: m ? m.score : null, mcolor: m ? m.band.color : null, mband: m ? m.band.name : null,
+      emoji: p._emoji || null, thumb: p._fromLabel ? null : (p.image_front_small_url || (/^lib\//.test(p.image_front_url || '') ? p.image_front_url : null) || (img && img.src && /^https/.test(img.src) ? img.src.replace('.full.jpg', '.200.jpg') : null)),
+      t, label: p._fromLabel ? p : null, food: p._food ? p._food.id : null };
+  }
   function saveRecent(p, sc, img) {
     try {
-      const entry = { code: p.code, name: p.product_name || 'Label scan', brand: p._whole ? 'Whole food' : (p.brands || '').split(',')[0], score: sc.score, color: sc.band.color, band: sc.band.name, emoji: p._emoji || null,
-        thumb: p._fromLabel ? null : (p.image_front_small_url || (img && img.src && /^https/.test(img.src) ? img.src.replace('.full.jpg', '.200.jpg') : null)), t: Date.now(), label: p._fromLabel ? p : null, food: p._food ? p._food.id : null };
-      const list = getRecent().filter(x => !(x.code === entry.code && x.code !== 'label'));
-      list.unshift(entry); localStorage.setItem(RKEY, JSON.stringify(list.slice(0, 20)));
-    } catch (e) {}
+      const e = current && current.entry ? current.entry : makeEntry(p, sc, img);
+      let l = readList(HKEY).filter(x => x.key !== e.key); l.unshift(e); l = l.slice(0, HMAX);
+      if (!writeList(HKEY, l)) writeList(HKEY, l.slice(0, 40));
+      // keep favorite / pantry snapshots fresh (scores, photo) when the same product is viewed again
+      [FKEY, PKEY].forEach(k => { const L = readList(k); if (L.some(x => x.key === e.key)) writeList(k, L.map(x => x.key === e.key ? Object.assign({}, e, { saved: x.saved }) : x)); });
+    } catch (err) {}
     renderRecent();
   }
+  const inList = (key, k) => readList(key).some(x => x.key === k);
+  function toggleSaved(kind) {
+    if (!current || !current.entry) return;
+    const K = KINDS[kind], e = current.entry; let l = readList(K.key);
+    if (l.some(x => x.key === e.key)) { l = l.filter(x => x.key !== e.key); writeList(K.key, l); toast(kind === 'favorites' ? 'Removed from favorites' : 'Removed from your pantry'); }
+    else { l.unshift(Object.assign({}, e, { saved: Date.now() })); if (!writeList(K.key, l)) { toast("Couldn't save, this device is out of storage"); return; } toast(kind === 'favorites' ? 'Added to favorites ❤️' : 'Added to your pantry 🧺'); }
+    haptic(14); syncSave(); updateTabCounts();
+  }
+  function syncSave() {
+    if (!current || !current.entry) return;
+    const f = inList(FKEY, current.entry.key), pa = inList(PKEY, current.entry.key);
+    [$('favTop'), $('favBtn')].forEach(b => { b.setAttribute('aria-pressed', String(f)); });
+    $('favTop').setAttribute('aria-label', f ? 'Remove from favorites' : 'Add to favorites');
+    $('favBtn').querySelector('span').textContent = f ? 'Favorited' : 'Favorite';
+    $('pantryBtn').setAttribute('aria-pressed', String(pa)); $('pantryBtn').querySelector('span').textContent = pa ? 'In my pantry' : 'Add to pantry';
+  }
+  $('favTop').addEventListener('click', () => toggleSaved('favorites')); $('favBtn').addEventListener('click', () => toggleSaved('favorites')); $('pantryBtn').addEventListener('click', () => toggleSaved('pantry'));
+  function updateTabCounts() { /* counts are shown in each list's subtitle; the tab bar stays clean */ }
   function ago(t) { const s = (Date.now() - t) / 1000; return s < 60 ? 'Just now' : s < 3600 ? Math.round(s / 60) + 'm ago' : s < 86400 ? Math.round(s / 3600) + 'h ago' : Math.round(s / 86400) + 'd ago'; }
-  function miniRing(score, color) { const c = 2 * Math.PI * 16; return `<div class="mini"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--fill)" stroke-width="4"/><circle cx="20" cy="20" r="16" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - score / 100)}"/></svg><b>${score}</b></div>`; }
+  function openEntry(x) {
+    haptic();
+    if (x.food) openFood(x.food); else if (x.label) { const r = XRay.estimate(x.label); if (r.ok) present(x.label, r, null); } else lookup(x.code);
+  }
+  function thumbInto(th, x) {
+    th.textContent = '';
+    if (x.emoji) th.textContent = x.emoji; else if (x.thumb) { const i = new Image(); i.src = x.thumb; i.alt = ''; i.onerror = () => { i.remove(); th.textContent = x.label ? '🧾' : '🥫'; }; th.appendChild(i); } else th.textContent = x.label ? '🧾' : '🥫';
+  }
   function renderRecent() {
     const list = getRecent(), ul = $('recentList'); ul.innerHTML = '';
     $('recentGroup').hidden = !list.length;
     list.slice(0, 10).forEach(x => {
       const li = document.createElement('li'); li.className = 'press';
       li.innerHTML = `<div class="lthumb"></div><div class="ltext"><div class="ltitle"></div><div class="lsc"></div></div>`;
-      const th = li.querySelector('.lthumb');
-      if (x.emoji) th.textContent = x.emoji; else if (x.thumb) { const i = new Image(); i.src = x.thumb; i.alt = ''; i.onerror = () => { th.textContent = '🧾'; }; th.appendChild(i); } else th.textContent = '🧾';
+      thumbInto(li.querySelector('.lthumb'), x);
       li.querySelector('.ltitle').textContent = x.name;
       const sc = li.querySelector('.lsc'); sc.textContent = x.score; sc.style.color = tone(x.color).c;
-      li.addEventListener('click', () => { haptic(); if (x.food) openFood(x.food); else if (x.label) { const r = XRay.estimate(x.label); if (r.ok) present(x.label, r, null); } else lookup(x.code); });
+      li.addEventListener('click', () => openEntry(x));
       ul.appendChild(li);
     });
   }
-  $('clearRecent').addEventListener('click', () => { localStorage.removeItem(RKEY); renderRecent(); });
+  $('seeAll').addEventListener('click', () => { haptic(); showList('history'); });
+
+  // lists screen
+  let editing = false;
+  function showList(kind) { listKind = kind; editing = false; renderList(); show('lists'); }
+  function sbub(label, score, color) { const T = tone(color), ci = isDark() ? T.c : hexMix(T.c, '#000000', .32); return `<span class="sbub" style="--c:${T.c};--ci:${ci};--s:${T.s}" title="${label}"><b>${score}</b><i>${label}</i></span>`; }
+  function renderList() {
+    const K = KINDS[listKind], l = readList(K.key), ul = $('myList'); ul.innerHTML = ''; ul.classList.toggle('editing', editing);
+    $('listTitle').textContent = K.title; $('listSub').textContent = K.sub(l.length);
+    $('listEmpty').hidden = !!l.length; $('emptyEmoji').textContent = K.emoji; $('emptyTitle').textContent = K.empty; $('emptyText').textContent = K.text;
+    $('listEdit').hidden = !l.length; $('listEdit').textContent = editing ? 'Done' : 'Edit'; $('listEdit').setAttribute('aria-pressed', String(editing));
+    $('listClear').hidden = !(l.length && (editing || listKind === 'history'));
+    const sm = $('listSummary');
+    if (listKind === 'pantry' && l.length) {
+      const avg = Math.round(l.reduce((a, x) => a + (x.score || 0), 0) / l.length), low = l.filter(x => x.score != null && x.score < 40).length;
+      sm.hidden = false; sm.innerHTML = `<div class="sbox"><b>${avg}</b><span>Average longevity score</span></div><div class="sbox"><b>${low}</b><span>${low === 1 ? 'item scores' : 'items score'} under 40</span></div>`;
+    } else sm.hidden = true;
+    l.forEach(x => ul.appendChild(listRow(x, K)));
+  }
+  function listRow(x, K) {
+    const li = document.createElement('li'); li.className = 'mrow';
+    const fav = inList(FKEY, x.key), pan = inList(PKEY, x.key);
+    li.innerHTML = `<button class="rm" tabindex="-1" aria-label="Remove">Remove</button><div class="fg"><button class="xbtn" aria-label="Remove">×</button><div class="mthumb"></div><div class="mtext"><div class="mname"></div><div class="mmeta"></div></div><div class="mscores"></div></div>`;
+    const fg = li.querySelector('.fg'); thumbInto(li.querySelector('.mthumb'), x);
+    li.querySelector('.mname').textContent = x.name;
+    const when = listKind === 'history' ? ago(x.t) : x.saved ? 'Saved ' + ago(x.saved).toLowerCase() : ago(x.t);
+    li.querySelector('.mmeta').textContent = [x.brand, when].filter(Boolean).join(' · ') + (listKind !== 'favorites' && fav ? '  ❤️' : '') + (listKind !== 'pantry' && pan ? '  🧺' : '');
+    li.querySelector('.mscores').innerHTML = (x.score != null ? sbub('Score', x.score, x.color) : '') + (x.macro != null ? sbub('Macros', x.macro, x.mcolor) : '');
+    const remove = () => { writeList(K.key, readList(K.key).filter(y => y.key !== x.key)); haptic(10); li.style.transition = 'opacity .2s, max-height .25s'; li.style.maxHeight = li.offsetHeight + 'px'; requestAnimationFrame(() => { li.style.opacity = 0; li.style.maxHeight = 0; li.style.marginBottom = 0; }); setTimeout(() => { renderList(); renderRecent(); }, 230); };
+    li.querySelector('.rm').addEventListener('click', remove); li.querySelector('.xbtn').addEventListener('click', e => { e.stopPropagation(); remove(); });
+    // swipe left to reveal Remove (touch or mouse); a long swipe removes straight away
+    let sx = 0, dx = 0, drag = false, moved = false, open = false; const RW = 104;
+    fg.addEventListener('pointerdown', e => { if (e.target.closest('.xbtn')) return; sx = e.clientX; dx = 0; drag = true; moved = false; fg.classList.add('drag'); });
+    fg.addEventListener('pointermove', e => { if (!drag) return; dx = e.clientX - sx - (open ? RW : 0); if (Math.abs(e.clientX - sx) > 6) { moved = true; try { fg.setPointerCapture(e.pointerId); } catch (er) {} } if (moved) fg.style.transform = `translateX(${Math.max(-RW * 2.2, Math.min(0, dx))}px)`; });
+    const end = () => { if (!drag) return; drag = false; fg.classList.remove('drag'); if (!moved) return; if (dx < -RW * 1.9) { fg.style.transform = 'translateX(-110%)'; remove(); } else if (dx < -RW / 2) { open = true; fg.style.transform = `translateX(${-RW}px)`; } else { open = false; fg.style.transform = ''; } };
+    fg.addEventListener('pointerup', end); fg.addEventListener('pointercancel', end);
+    fg.addEventListener('click', e => { if (moved) { moved = false; return; } if (open) { open = false; fg.style.transform = ''; return; } if (e.target.closest('.xbtn')) return; openEntry(x); });
+    return li;
+  }
+  $('listEdit').addEventListener('click', () => { haptic(); editing = !editing; renderList(); });
+  $('listClear').addEventListener('click', () => {
+    const K = KINDS[listKind], n = readList(K.key).length; if (!n) return;
+    if (!confirm(`Clear all ${n} item${n === 1 ? '' : 's'} from ${K.title}? This can't be undone.`)) return;
+    try { localStorage.removeItem(K.key); if (listKind === 'history') localStorage.setItem(HKEY, '[]'); } catch (e) {}
+    haptic(14); editing = false; renderList(); renderRecent(); toast(K.title + ' cleared');
+  });
+  $('emptyGo').addEventListener('click', () => { haptic(); show('home'); });
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { haptic(); if (t.dataset.tab === 'home') { show('home'); try { history.replaceState(null, '', location.pathname); } catch (e) {} } else showList(t.dataset.tab); }));
+  migrateOld();
 
   // ---------- whole foods ----------
   function renderFoods(q) {
@@ -919,7 +1118,7 @@
   $('howOpen').addEventListener('click', () => openSheet('howSheet'));
   $('howOpen2').addEventListener('click', () => openSheet('howSheet'));
   document.querySelectorAll('[data-about]').forEach(b => b.addEventListener('click', () => openSheet('aboutSheet')));
-  $('backBtn').addEventListener('click', () => { haptic(); show('home'); try { history.replaceState(null, '', location.pathname); } catch (e) {} });
+  $('backBtn').addEventListener('click', () => { haptic(); if (cameFrom.view === 'lists') { listKind = cameFrom.kind || 'history'; renderList(); show('lists'); } else show('home'); try { history.replaceState(null, '', location.pathname); } catch (e) {} });
   $('manualForm').addEventListener('submit', e => { e.preventDefault(); lookup($('codeInput').value); });
   ['fileInput', 'fileInput2'].forEach(id => $(id).addEventListener('change', e => { const f = e.target.files[0]; if (f) decodeFile(f); e.target.value = ''; }));
   $('shareBtn').addEventListener('click', share); $('shareTop').addEventListener('click', share); $('copyLink').addEventListener('click', copyLink);
@@ -982,7 +1181,7 @@
     openSheet('a2hsSheet');
   });
 
-  renderRecent(); updateAvatar();
+  applyTheme(); renderRecent(); updateAvatar();
   const qs = new URLSearchParams(location.search);
   XRayStats.track('first_open');
   // deep links: ?code=, ?food=, ?p=<library key|barcode|food>, #/p/<...>. A shared link never shows setup first.
@@ -997,5 +1196,5 @@
   if (qs.get('mode') === 'label') openSheet('labelSheet');
   if (want) want();
   if ('serviceWorker' in navigator && /^https:/.test(location.protocol) && !qs.has('nosw')) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-  window.__xray = { endSearch, startOnboarding, shareUrl, shareText, verdictLine, afterResult, openProfile, lookup, openFood, openSheet, closeSheet, present, share, storyCanvas, setMode: m => m === 'label' ? openSheet('labelSheet') : closeSheet(), get current() { return current; } };
+  window.__xray = { openIngredient, showList, endSearch, startOnboarding, shareUrl, shareText, verdictLine, afterResult, openProfile, lookup, openFood, openSheet, closeSheet, present, share, storyCanvas, setMode: m => m === 'label' ? openSheet('labelSheet') : closeSheet(), get current() { return current; } };
 })();

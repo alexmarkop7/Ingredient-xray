@@ -346,6 +346,7 @@
       const gp = L.g, y = (L.yTop + L.yBot) / 2, band = L.yBot - L.yTop - 4;
       const [, r] = G.at(y), edgeX = r - 12;
       const name = shortName(gp.name);
+      if (ctx.canvas._hits) { ctx.canvas._hits.push({ x0: G.x0, x1: W, y0: L.yTop, y1: L.yBot, name: gp.name, members: gp.members || null }); }
       ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(edgeX, y); ctx.lineTo(LX - 14, y); ctx.stroke();
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(edgeX, y, 4.5, 0, 6.283); ctx.fill();
@@ -375,7 +376,7 @@
   function draw(canvas, opt) {
     const { product, result } = opt;
     canvas.width = W; canvas.height = H;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d'); canvas._hits = [];
     if (opt.lib && got(libSrc(opt.lib))) { canvas._bounds = drawLib(ctx, opt); return canvas; }
     const R = rand(1234567);
     backdrop(ctx, R);
@@ -446,6 +447,7 @@
       blocks.forEach(b => { b.c = Math.max(lo + b.h / 2, Math.min(hi - b.h / 2, b.c)); });
     }
     blocks.forEach((b, i) => {
+      if (ctx.canvas._hits) { const lay = e.layers[i]; ctx.canvas._hits.push({ x0: e.gx[0], x1: W, y0: Math.min(lay[0], b.c - b.h / 2), y1: Math.max(lay[1], b.c + b.h / 2), name: String(e.labels[i][1]) }); }
       const top = b.c - b.h / 2, ly = top + PF * 0.42, dotX = gx1 - 30;
       ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.moveTo(dotX, b.mid); ctx.lineTo(gx1 + 10, b.mid); ctx.lineTo(LX - 12, ly); ctx.lineTo(LX - 12, ly - 0.01); ctx.stroke();
@@ -511,7 +513,7 @@
       y0 = Math.round(want < cur ? y0 + (cur - want) * 0.3 : y0 - (want - cur) / 2); y1 = y0 + want;
       if (keep && keep[1] - keep[0] + 20 > want) {   // labels taller than the frame: shrink the scene to fit, pad the sides with the backdrop
         const need = keep[1] - keep[0] + 20, sy = Math.max(0, keep[0] - 10), k = want / need, dw = Math.round(W * k);
-        canvas.width = W; canvas.height = want; const c = canvas.getContext('2d');
+        canvas.width = W; canvas.height = want; canvas._hits = []; const c = canvas.getContext('2d');
         const px = tmp.getContext('2d').getImageData(4, Math.min(H - 1, sy + 10), 1, Math.min(need, H - sy) - 20).data; let r = 0, g = 0, b = 0, n = px.length / 4;
         for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i + 1]; b += px[i + 2]; }
         c.fillStyle = `rgb(${r / n | 0},${g / n | 0},${b / n | 0})`; c.fillRect(0, 0, W, want);
@@ -523,6 +525,7 @@
     }
     canvas.width = W; canvas.height = y1 - y0;
     canvas.getContext('2d').drawImage(tmp, 0, y0, W, y1 - y0, 0, 0, W, y1 - y0);
+    canvas._hits = (tmp._hits || []).map(h => Object.assign({}, h, { y0: h.y0 - y0, y1: h.y1 - y0 }));
     return canvas;
   }
   function ring(ctx, x, y, r, lw, score, color, track) {

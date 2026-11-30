@@ -130,7 +130,7 @@ This opens **App.xcworkspace** in Xcode. (Always open the `.xcworkspace`, never 
 
 In App Store Connect > your app > **iOS App > 1.0 Prepare for Submission**, use `appstore/LISTING.md` (copy-paste):
 
-- **Screenshots:** from `appstore/screenshots/`. Upload the **6.7-inch (1290x2796)** set to the iPhone 6.9"/6.7" slot and the **6.5-inch (1284x2778)** set to the 6.5" slot if it asks. Min 1, max 10; I made 6 per size.
+- **Screenshots:** from `appstore/screenshots/`. Upload the **6.7-inch (1290x2796)** set to the iPhone 6.9"/6.7" slot and the **6.5-inch (1284x2778)** set to the 6.5" slot if it asks. Min 1, max 10; I made 10 per size (the last four show the ingredient glossary, history, dark mode and Find it at).
 - **Promotional text, Description, Keywords, Support URL, Marketing URL, Version, Copyright.**
 - **Build:** click **+** next to Build and pick the build you tested in TestFlight.
 - **App Review Information:** sign-in **not required** (leave unchecked), add your phone/email, and paste the **Notes** text from LISTING.md.

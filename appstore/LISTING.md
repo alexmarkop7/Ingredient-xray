@@ -49,11 +49,15 @@ WHAT YOU GET
 • Yes/no checklist. What's in it, at a glance: added sugar, seed oils, artificial sweeteners, emulsifiers, colors and more.
 • Allergy and sensitivity flags. Tell the app what to watch for and it flags it in the ingredient list. (Always read the package too.)
 • Better swaps. Find similar products with cleaner ingredient lists.
+• Ingredient glossary. Tap any ingredient, on the X-ray or in the list, for a plain-English note: what it is, why it's used, and anything worth knowing. 180+ common ingredients and additives, all offline.
+• History, favorites and "My pantry". Everything you scan is saved on your phone, newest first. Tap the heart to favorite a product, or add it to your pantry. Swipe to remove.
+• Dark mode. Follows your iPhone's setting, or pick Light or Dark in About.
+• Find it at. One tap searches for the product at Target, Walmart, Amazon, Instacart or Kroger.
 • Label reader. Product not in the database? Photograph the ingredient list and X-Ray Eats reads it on your phone.
 • Works offline for the built-in library of 80+ popular grocery products from stores like Whole Foods, Trader Joe's, Target and Costco.
 
 PRIVATE BY DESIGN
-No account. No ads. No tracking. Your allergies, goals and history stay on your device. Barcode lookups send only the barcode number to Open Food Facts, the open food database.
+No account. No ads. No tracking. Your allergies, goals, history, favorites and pantry stay on your device. Barcode lookups send only the barcode number to Open Food Facts, the open food database.
 
 HOW IT WORKS
 Product data comes from Open Food Facts, a free database built by volunteers, so entries can occasionally be incomplete or out of date. Scores are estimates based on published nutrition and food-processing research. Full method inside the app.
@@ -76,7 +80,7 @@ X-Ray Eats scans food barcodes (native ML Kit scanner) and shows what's inside a
 
 To test without a barcode: on the Home screen tap any product in the carousel or "All X-rays" (these work offline), or type any UPC such as 038000138416 (Pringles) or 0013409352311 via Scan > Type. For a real scan, point the camera at any packaged food in the US/EU.
 
-The app contains a bundled library of 80+ products plus live lookups against the free Open Food Facts database (attribution and ODbL license shown in the About screen). All allergy/preference data stays on device. The app is informational only; the disclaimer is shown in onboarding, on every result and in About.
+The app contains a bundled library of 80+ products plus live lookups against the free Open Food Facts database (attribution and ODbL license shown in the About screen). All allergy/preference data, history, favorites and pantry stay on device (localStorage). Tapping an ingredient opens a bundled plain-English note (offline). The "Find it at" buttons only open a public search page at Target, Walmart, Amazon, Instacart or Kroger in Safari; there are no affiliate codes and no purchases happen in the app. The app is informational only; the disclaimer is shown in onboarding, on every result and in About.
 ```
 
 ## Age rating questionnaire (Apple's 2026 questionnaire) — recommended answers
@@ -116,7 +120,7 @@ Why declare it: a barcode or search text leaves the phone and goes to a third pa
 
 *Alternative (more aggressive, still defensible):* answer **"No, we do not collect data from this app"**. Apple's definition of "collect" is about data you or partners retain beyond serving the request. Use this only if you are comfortable that Open Food Facts doesn't count as a retaining partner. If in doubt, use the table above; you can change App Privacy answers at any time without a new build.
 
-Allergies, preferences, recent scans and photos stay on the device and are **not** "collected" under Apple's definition. Camera: on-device only.
+Allergies, preferences, scan history, favorites, pantry, appearance choice and photos stay on the device and are **not** "collected" under Apple's definition. Camera: on-device only.
 
 **Export compliance:** the app uses only standard iOS HTTPS. `ITSAppUsesNonExemptEncryption = NO` is already in Info.plist, so Apple will not ask you about encryption each build.
 
@@ -131,6 +135,8 @@ Folder: `appstore/screenshots/`
 | `6.7-inch-1290x2796/` | 1290 × 2796 | iPhone 6.7"/6.9" (Apple accepts this size for the largest-iPhone slot) |
 | `6.5-inch-1284x2778/` | 1284 × 2778 | iPhone 6.5" |
 | `raw-no-captions/` | same sizes | Plain app captures if you prefer no marketing frames |
+
+Each set has 10 screenshots (App Store allows up to 10): 01 scan, 02 X-ray, 03 checklist, 04 swaps, 05 allergies, 06 offline library, 07 ingredient glossary, 08 history, 09 dark mode, 10 find it at. Re-generate any time with `python3 scripts/appstore_shots.py` after `npm run build` (see the script header).
 
 The app is iPhone-only (no iPad build), so no iPad screenshots are required.
 Apple lets you upload one set and scale it for other sizes; upload the 6.7" set to the largest slot and the 6.5" set to the 6.5" slot if shown.

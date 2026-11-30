@@ -8,7 +8,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'appstore/screenshots'); BASE = 'http://localhost:8801/'
 SIZES = {'6.7-inch-1290x2796': (430, 932), '6.5-inch-1284x2778': (428, 926)}
 CAPS = [('Scan any barcode', 'See what\u2019s really inside'), ('A see-through X-ray', 'of every ingredient, by weight'), ('What\u2019s in it, yes or no', 'Added sugar, seed oils, additives'),
-        ('Find a cleaner swap', 'Better options at a glance'), ('Flag your allergies', 'Saved on your device only'), ('80+ foods, offline', 'Real brands from your store')]
+        ('Find a cleaner swap', 'Better options at a glance'), ('Flag your allergies', 'Saved on your device only'), ('80+ foods, offline', 'Real brands from your store'),
+        ('Know every ingredient', 'Tap one for a plain-English note'), ('Your scan history', 'Favorites and pantry too, all on-device'), ('Dark mode', 'Easy on the eyes, day or night'), ('Find it near you', 'Search Target, Walmart, Amazon and more')]
 CHROME = '/usr/bin/google-chrome'
 FRAME = '''<html><style>@font-face{font-family:Fredoka;src:url(file://%(font)s);font-weight:300 700}
 html,body{margin:0;width:%(W)dpx;height:%(H)dpx;overflow:hidden;font-family:Fredoka}
@@ -47,6 +48,15 @@ with sync_playwright() as p:
         snap()                                                                                           # 5 allergies
         pg.keyboard.press('Escape'); pg.reload(); pg.wait_for_timeout(1200); pg.evaluate("document.getElementById('home').scrollTo(0,0);window.scrollTo(0,0)")
         pg.evaluate("[...document.querySelectorAll('h2,h3')].find(h=>/All X-rays/.test(h.textContent)).scrollIntoView({block:'start'})"); pg.evaluate("window.scrollBy(0,-20)"); snap()  # 6 library
+        pg.goto(BASE + '?code=0024100191345&nostats=1'); pg.wait_for_selector('#result.active'); pg.wait_for_timeout(900)
+        pg.evaluate("window.__xray.openIngredient('Soy lecithin')"); snap(); pg.keyboard.press('Escape')                       # 7 glossary
+        for c in ['0016000275287', '0037600105064', '0009800895007']:
+            pg.goto(BASE + '?code=' + c + '&nostats=1'); pg.wait_for_selector('#result.active'); pg.wait_for_timeout(1200); pg.click('#favBtn')
+        pg.goto(BASE + '?nostats=1'); pg.wait_for_timeout(900); pg.evaluate("window.__xray.showList('history')"); snap()          # 8 history
+        pg.evaluate("localStorage.setItem('xray.theme','dark')"); pg.goto(BASE + '?code=0038000138416&nostats=1'); pg.wait_for_selector('#result.active'); snap()  # 9 dark
+        pg.goto(BASE + '?code=0024100191345&nostats=1'); pg.wait_for_selector('#result.active'); pg.wait_for_timeout(900)
+        pg.evaluate("localStorage.removeItem('xray.theme'); document.documentElement.setAttribute('data-theme','light')"); pg.reload(); pg.wait_for_selector('#result.active'); pg.wait_for_timeout(900)
+        pg.evaluate("document.getElementById('findCard').scrollIntoView({block:'center'})"); snap()                               # 10 find it at
         W, H = (1290, 2796) if name.startswith('6.7') else (1284, 2778)
         for i, (raw, cap) in enumerate(zip(shots, CAPS), 1):
             im = Image.open(io.BytesIO(raw)).convert('RGB'); assert im.size == (W, H), (im.size, W, H)
