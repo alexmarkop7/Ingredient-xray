@@ -27,3 +27,22 @@ To switch to GoatCounter or Plausible later, change `PROVIDER` at the top of `an
 ## Design
 
 Playful Round style: cream background, a big round yellow Scan button, two equal score bubbles. Type is [Fredoka](https://fonts.google.com/specimen/Fredoka) (SIL Open Font License), self-hosted as `fredoka.woff2` (Latin subset, weights 300–700). App icons, `favicon.*` and `icons/apple-touch-icon.png` come from `icons/icon.svg`. The header wordmark is `icons/lockup.svg`.
+
+---
+
+## iOS app (App Store build)
+
+The same web app is packaged as an iPhone app with [Capacitor](https://capacitorjs.com). Everything is bundled inside the app (no remote site), so the built-in library works offline.
+
+```bash
+npm install          # also builds www/ (the bundled web files)
+npx cap sync ios     # copy www/ into ios/ and install pods (macOS + CocoaPods)
+npx cap open ios     # open in Xcode
+```
+
+- App id (placeholder, change before first upload): `com.xrayeats.app` — `capacitor.config.json` + Xcode.
+- Native barcode scanning: `@capacitor-mlkit/barcode-scanning` (Google ML Kit). Falls back to the web scanner when not running natively.
+- Offline library: `lib/products.json` + `lib/photo/` + `lib/swapimg/` (generated from Open Food Facts; ODbL attribution in the in-app About screen).
+- Analytics are disabled in the iOS build (`NATIVE_COUNTS` in `analytics.js`).
+- Store listing, privacy answers, screenshots and the first-timer submission guide are in [`appstore/`](appstore/SUBMIT-GUIDE.md).
+- Legal pages (GitHub Pages): `privacy.html`, `support.html` — contain **placeholders** (support email, publisher name) to replace before submission.
