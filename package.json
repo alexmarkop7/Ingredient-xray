@@ -1,0 +1,25 @@
+{
+  "name": "x-ray-eats",
+  "version": "1.0.0",
+  "private": true,
+  "description": "X-Ray Eats — scan a food barcode, see what's really inside. Web app (GitHub Pages) + Capacitor iOS shell.",
+  "scripts": {
+    "build": "node scripts/build-www.js",
+    "prepare": "node scripts/build-www.js",
+    "sync": "npm run build && cap sync ios",
+    "ios:sync": "npm run build && cap sync ios",
+    "ios:open": "cap open ios",
+    "ios:assets": "capacitor-assets generate --ios --iconBackgroundColor '#FFD43F' --splashBackgroundColor '#FFF6E3'",
+    "ios": "npm run ios:sync && cap open ios",
+    "lint": "node scripts/check.js"
+  },
+  "dependencies": {
+    "@capacitor-mlkit/barcode-scanning": "^8.2.2",
+    "@capacitor/core": "^8.3.0",
+    "@capacitor/ios": "^8.3.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "latest",
+    "@capacitor/cli": "^8.3.0"
+  }
+}

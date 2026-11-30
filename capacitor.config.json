@@ -1,0 +1,12 @@
+{
+  "appId": "com.xrayeats.app",
+  "appName": "X-Ray Eats",
+  "webDir": "www",
+  "backgroundColor": "#FFF6E3",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#FFF6E3",
+    "limitsNavigationsToAppBoundDomains": false,
+    "preferredContentMode": "mobile"
+  }
+}
