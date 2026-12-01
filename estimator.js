@@ -155,16 +155,40 @@
   }
   function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 
+  // ---- data hygiene ----
+  // Open Food Facts is crowd-edited: negative, impossible or non-numeric nutrient values do turn up. Drop them
+  // (in place, so the scorers downstream see the same clean numbers) instead of letting them move the score.
+  const ENERGY = /^energy/;
+  function cleanNutriments(product) {
+    const nm = product && product.nutriments; if (!nm || typeof nm !== 'object') { if (product) product.nutriments = {}; return []; }
+    const dropped = [];
+    for (const k of Object.keys(nm)) {
+      if (!/_(100g|serving)$/.test(k)) continue;
+      let v = nm[k];
+      if (typeof v === 'string') v = v.trim() === '' ? NaN : parseFloat(v.replace(',', '.'));
+      if (typeof v !== 'number') continue;
+      const per100Mass = /_100g$/.test(k) && !ENERGY.test(k);
+      const kcal = ENERGY.test(k) && /kcal/.test(k);
+      if (!isFinite(v) || v < 0 || (per100Mass && v > 100) || (kcal && /_100g$/.test(k) && v > 950)) { delete nm[k]; dropped.push(k); }
+      else nm[k] = v;
+    }
+    return dropped;
+  }
+
   // ---- core estimator ----
   function estimate(product, opts) {
     opts = opts || {};
+    product = product || {};
+    const badNutr = cleanNutriments(product);
     const lang = product.lang || product.lc || 'en';
-    let raw = Array.isArray(product.ingredients) && product.ingredients.length ? product.ingredients : null;
+    let raw = Array.isArray(product.ingredients) ? product.ingredients.filter(x => x && typeof x === 'object' && (x.id || x.text)) : null;
+    if (raw && !raw.length) raw = null;
     const text = product.ingredients_text_en || product.ingredients_text || '';
     const warnings = [];
     if (!raw && text) raw = parseText(text);
     if (!raw || !raw.length) return { ok: false, reason: 'no-ingredients' };
     if (lang !== 'en' && !product.ingredients_text_en) warnings.push('Ingredient list is not in English; names were translated where Open Food Facts recognizes them.');
+    if (badNutr.length) warnings.push('Some nutrition values on Open Food Facts were impossible (negative or over 100 g per 100 g) and were left out.');
 
     // merge exact duplicates of empty text; keep order
     const items = raw.map((ing, i) => {
@@ -181,6 +205,22 @@
     const n = items.length;
     let fixedSum = items.reduce((a, it) => a + (it.fixed || 0), 0);
     if (fixedSum > 100.5) { items.forEach(it => it.fixed = null); fixedSum = 0; warnings.push('Stated percentages were inconsistent and were ignored.'); }
+    else if (fixedSum > 0) {
+      // Labels list ingredients by weight, heaviest first, so a stated % also sets a floor for everything listed before it.
+      // (Ingredients under 2% may legally appear in any order.) If the floors can't fit in 100%, or every ingredient is
+      // stated and the total isn't ~100%, the percentages were mis-read (often a parsing slip on OFF): ignore them.
+      let laterMax = 0, floorSum = 0, outOfOrder = false;
+      for (let i = n - 1; i >= 0; i--) {
+        const f = items[i].fixed;
+        if (f != null) { if (laterMax > 2 && f + 0.5 < laterMax) outOfOrder = true; floorSum += f; laterMax = Math.max(laterMax, f); }
+        else floorSum += laterMax > 2 ? laterMax : 0;
+      }
+      const allFixed = items.every(it => it.fixed != null);
+      if (outOfOrder || floorSum > 100.5 || (allFixed && Math.abs(fixedSum - 100) > 1.5)) {
+        items.forEach(it => it.fixed = null); fixedSum = 0;
+        warnings.push("The stated percentages don't fit the ingredient order, so they were ignored and the mix was estimated.");
+      }
+    }
 
     const capInfo = capIndex(product.ingredients_text_en || product.ingredients_text || '', n);
     const ub = items.map((it, i) => it.fixed != null ? it.fixed : (capInfo && i >= capInfo.index ? capInfo.cap : 100));
@@ -334,11 +374,14 @@
     if (warnings.some(w => /agree|truncated|conflict/.test(w))) score += 0.35;
     const unknownShare = items.reduce((a, it) => a + (it.known ? 0 : it.est), 0);
     if (unknownShare > 25) score += 0.25;
+    if (unknownShare > 50) { score += 0.4; warnings.push("We don't recognize most of these ingredients, so this breakdown and score are a rough guess."); }
     const confidence = score < 0.28 ? 'High' : score < 0.65 ? 'Medium' : 'Low';
+    // share images use this to say the data looks incomplete instead of presenting a shaky breakdown as fact
+    try { product._rough = warnings.some(w => /agree|truncated|recognize|fit the ingredient order|conflict/.test(w)); } catch (e) {}
 
     return {
       ok: true, items, groups, confidence, confidenceScore: score, warnings, fit, hasNutrition,
-      cap: capInfo, samples: samples.length, accept: acc / Math.max(1, steps), lang,
+      cap: capInfo, samples: samples.length, accept: acc / Math.max(1, steps), lang, unknownShare,
     };
   }
 
@@ -383,6 +426,6 @@
     return 'jar';
   }
 
-  const api = { estimate, headline, containerType, displayName, cleanText, parseText, capIndex };
+  const api = { estimate, cleanNutriments, headline, containerType, displayName, cleanText, parseText, capIndex };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.XRay = api;
 })(typeof self !== 'undefined' ? self : this);

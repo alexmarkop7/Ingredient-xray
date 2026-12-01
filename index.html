@@ -38,13 +38,13 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
 <link rel="alternate icon" href="favicon.ico?v=10" sizes="48x48">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=10">
 <link rel="preload" href="fredoka.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=12.2.0">
+<link rel="stylesheet" href="styles.css?v=12.2.1">
 </head>
 <body data-view="home">
 <!-- HOME -->
 <main id="home" class="view active">
   <header class="toprow">
-    <a class="brand" href="./" aria-label="X-Ray Eats home"><img src="icons/lockup.svg?v=10" alt="X-Ray Eats" width="164" height="32"></a>
+    <a class="brand" href="./" aria-label="X-Ray Eats home"><img class="lk-light" src="icons/lockup.svg?v=10" alt="X-Ray Eats" width="164" height="32"><img class="lk-dark" src="icons/lockup-dark.svg?v=12" alt="" aria-hidden="true" width="164" height="32"></a>
     <button class="avatar press" id="profileOpen" aria-label="Your preferences"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.5c.9-4.2 4.2-6.5 8.2-6.5s7.3 2.3 8.2 6.5z"/></g></svg><span class="avdot" id="avDot" hidden></span></button>
   </header>
   <form class="search" id="searchForm" role="search" autocomplete="off">
@@ -145,6 +145,7 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
       </div>
       <div class="rchips mchips" id="macroChips"></div>
       <p class="macmiss" id="macroMiss" hidden>Macros data incomplete</p>
+      <p class="macmiss" id="roughNote" hidden>Rough estimate: this product's data looks incomplete. Details explains why.</p>
     </div>
 
     <p class="verdict" id="verdict"></p>
@@ -217,6 +218,7 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
     </div>
     <p class="copyrow"><button class="link small" id="copyLink">Copy link</button></p>
 
+    <div id="simSentinel" aria-hidden="true" style="height:1px"></div>
     <section class="card simcard" id="swapCard" hidden>
       <div class="simhead"><h4 id="swapH">Healthier swaps</h4><span class="fine" id="swapSub"></span></div>
       <ul class="swaps" id="swapList"></ul>
@@ -367,7 +369,7 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
     <div class="arow2"><a class="btn secondary press" href="https://alexmarkop7.github.io/Ingredient-xray/privacy.html" target="_blank" rel="noopener">Privacy policy</a><a class="btn secondary press" href="https://alexmarkop7.github.io/Ingredient-xray/support.html" target="_blank" rel="noopener">Support</a></div>
     <h3>Credits</h3>
     <p class="fine">Barcode reading: Google ML Kit (on device) and ZXing. Label reading: Tesseract OCR (Apache 2.0). App shell: Capacitor (MIT). Fonts: Fredoka, Anton and Inter (SIL Open Font License). Brand names and logos belong to their owners; X-Ray Eats is not affiliated with or endorsed by any brand, retailer, researcher or organization named in the app.</p>
-    <p class="fine" id="aboutVer">Version 12.2.0</p>
+    <p class="fine" id="aboutVer">Version 12.2.1</p>
   </div>
   <button class="btn secondary press block" data-close>Done</button>
 </div>
@@ -394,7 +396,7 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
   <button class="skip press" id="obSkip">Skip</button>
   <div class="slides" id="slides">
     <section class="slide">
-      <img class="oblogo" src="icons/lockup.svg?v=10" alt="X-Ray Eats" width="185" height="36">
+      <img class="oblogo lk-light" src="icons/lockup.svg?v=10" alt="X-Ray Eats" width="185" height="36"><img class="oblogo lk-dark" src="icons/lockup-dark.svg?v=12" alt="" aria-hidden="true" width="185" height="36">
       <img class="obhero" src="lib/hero-pringles.webp?v=11" alt="Pringles next to a clear replica filled with its ingredients by weight" width="780" height="679">
       <h1>See what's really inside.</h1>
       <ul class="obfeat"><li><span class="ti mint">🔍</span>Share by weight</li><li><span class="ti peach">💯</span>Longevity score</li><li><span class="ti lav">🛡️</span>Allergy flags</li></ul>
@@ -447,16 +449,16 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
 <canvas id="story" width="1080" height="1920" hidden></canvas>
 
 <!-- zxing (barcode fallback) and tesseract (label reader) load on demand -->
-<script src="analytics.js?v=12.2.0"></script>
-<script src="estimator.js?v=12.2.0"></script>
-<script src="label.js?v=12.2.0"></script>
-<script src="score.js?v=12.2.0"></script>
-<script src="profile.js?v=12.2.0"></script>
-<script src="foods.js?v=12.2.0"></script>
-<script src="similar.js?v=12.2.0"></script>
-<script src="glossary.js?v=12.2.0"></script>
-<script src="stores.js?v=12.2.0"></script>
-<script src="render.js?v=12.2.0"></script>
-<script src="app.js?v=12.2.0"></script>
+<script src="analytics.js?v=12.2.1"></script>
+<script src="estimator.js?v=12.2.1"></script>
+<script src="label.js?v=12.2.1"></script>
+<script src="score.js?v=12.2.1"></script>
+<script src="profile.js?v=12.2.1"></script>
+<script src="foods.js?v=12.2.1"></script>
+<script src="similar.js?v=12.2.1"></script>
+<script src="glossary.js?v=12.2.1"></script>
+<script src="stores.js?v=12.2.1"></script>
+<script src="render.js?v=12.2.1"></script>
+<script src="app.js?v=12.2.1"></script>
 </body>
 </html>

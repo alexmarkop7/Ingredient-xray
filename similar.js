@@ -9,9 +9,23 @@
   const SFIELDS = 'code,product_name,product_name_en,brands,nova_group,ingredients_n,image_front_small_url,unique_scans_n,nutriscore_grade,countries,quantity';
   const memo = new Map();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // Open Food Facts rate-limits each device. On a 429 (or a CORS-less failure, which is what a 429 looks like
+  // from the browser) back off for a minute instead of retrying, so similar products never starve the main lookup.
+  let coolUntil = 0;
   async function getJson(url, tries) {
-    let err; for (let a = 0; a < (tries || 3); a++) {
-      try { const r = await fetch(url); if (r.status === 429 || r.status >= 500) { await sleep(600 * (a + 1)); continue; } const t = await r.text(); return JSON.parse(t); } catch (e) { err = e; await sleep(500 * (a + 1)); }
+    let err; for (let a = 0; a < (tries || 2); a++) {
+      if (Date.now() < coolUntil) throw new Error('rate limited');
+      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null; const tm = ac && setTimeout(() => ac.abort(), 9000);
+      try {
+        const r = await fetch(url, ac ? { signal: ac.signal, credentials: 'omit' } : { credentials: 'omit' });
+        if (r.status === 429) { coolUntil = Date.now() + 60000; throw new Error('rate limited'); }
+        if (r.status >= 500) { err = new Error('HTTP ' + r.status); await sleep(600 * (a + 1)); continue; }
+        const t = await r.text(); return JSON.parse(t);
+      } catch (e) {
+        err = e; if (/rate limited/.test(e.message)) throw e;
+        if (e && e.name === 'TypeError') { coolUntil = Date.now() + 30000; throw e; } // blocked or offline: don't hammer
+        await sleep(500 * (a + 1));
+      } finally { if (tm) clearTimeout(tm); }
     }
     throw err || new Error('request failed');
   }
@@ -110,7 +124,7 @@
     const swapSrc = [`${similar.field}:"${esc(similar.tag)}"${US}${better}`]; if (broad && !deps.strict) swapSrc.push(`${broad.field}:"${esc(broad.tag)}"${US}${better}`);
     let swapHits = []; for (const q of swapSrc) { swapHits = swapHits.concat(pick((await search(q, 40, '-unique_scans_n')).hits, 8, 1)); }
     const evalList = async hits => (await pool(hits, h => evaluate(h.code, XRay, XRayScore), 4)).filter(Boolean);
-    const [sim, swp] = await Promise.all([evalList(simHits.slice(0, 8)), evalList(swapHits.slice(0, 12))]);
+    const [sim, swp] = await Promise.all([evalList(simHits.slice(0, 6)), evalList(swapHits.slice(0, 8))]);
     const swaps = partition(cur, swp, goal);
     const swapCodes = new Set(swaps.map(x => normCode(x.code)));
     const sims = sim.filter(x => !swapCodes.has(normCode(x.code))).slice(0, 6);

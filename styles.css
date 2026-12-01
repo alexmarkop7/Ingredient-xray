@@ -554,3 +554,8 @@ body:not([data-view="home"]):not([data-view="lists"]) .tabbar, body.sheet-open .
 #goalCards .goalcard { margin-bottom: 12px; }
 #goalDetail h4 { margin: 14px 0 6px; }
 :root:not([data-theme="dark"]) .cbadge i { color: #594F45; }
+
+/* header wordmark: dark ink on light, cream ink on dark (the single SVG was nearly invisible in dark mode) */
+.lk-dark { display: none !important; }
+:root[data-theme="dark"] .lk-light { display: none !important; }
+:root[data-theme="dark"] .lk-dark { display: block !important; }

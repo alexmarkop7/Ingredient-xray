@@ -108,7 +108,7 @@
       const b = r && r.barcodes && r.barcodes.find(x => validEAN(String(x.rawValue || x.displayValue || '').replace(/\D/g, '')));
       if (b) onCode(b.rawValue || b.displayValue, 'camera');
       else if (r && r.barcodes && r.barcodes.length) setStatus("That doesn't look like a food barcode. Try again?", true);
-    } catch (e) { if (!/cancel/i.test(String(e && (e.message || e)))) setStatus('Could not start the scanner: ' + ((e && e.message) || e), true, { label: 'Choose photo', fn: () => $('fileInput3').click() }); }
+    } catch (e) { if (!/cancel/i.test(String(e && (e.message || e)))) setStatus("Couldn't start the scanner. Choose a photo of the barcode instead.", true, { label: 'Choose photo', fn: () => $('fileInput3').click() }); }
     return true;
   }
   async function startScan() {
@@ -116,12 +116,14 @@
     if (NATIVE && await nativeScan()) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus('The camera is not available here. Choose a photo of the barcode instead.', true, { label: 'Choose photo', fn: () => $('fileInput3').click() }); return; }
     setStatus(''); $('scanner').hidden = false;
+    const my = ++scanSeq, closed = () => my !== scanSeq || $('scanner').hidden; // the scanner may be closed while the camera is still starting
     const video = $('video');
     const constraints = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false };
     try {
       const det = await nativeDetector();
       if (det) {
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (closed()) { stream.getTracks().forEach(t => t.stop()); return; }
         video.srcObject = stream; await video.play();
         let stopped = false;
         controls = { stop: () => { stopped = true; stream.getTracks().forEach(t => t.stop()); } };
@@ -129,14 +131,22 @@
         loop();
       } else {
         await loadZX();
-        controls = await zxingReader().decodeFromConstraints(constraints, video, (res) => { if (res) onCode(res.getText(), 'camera'); });
+        if (closed()) return;
+        const c = await zxingReader().decodeFromConstraints(constraints, video, (res) => { if (res) onCode(res.getText(), 'camera'); });
+        if (closed()) { try { c.stop(); } catch (e) {} return; }
+        controls = c;
       }
     } catch (e) {
       stopScan();
-      setStatus((e && e.name === 'NotAllowedError') ? 'Camera permission was denied. Allow it in Settings › Safari › Camera, or choose a photo instead.' : 'Could not start the camera: ' + (e.message || e), true, { label: 'Choose photo', fn: () => $('fileInput3').click() });
+      if (closed()) return;
+      const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      setStatus((e && e.name === 'NotAllowedError') ? (ios ? 'Camera permission was denied. Allow it in Settings › Safari › Camera, or choose a photo instead.' : 'Camera permission was denied. Allow the camera for this site in your browser settings (the lock icon by the address), or choose a photo instead.') : (e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError')) ? 'No camera was found. Choose a photo of the barcode instead.' : (e && e.name === 'NotReadableError') ? 'The camera is busy in another app. Close it and try again, or choose a photo.' : "Couldn't start the camera. Choose a photo of the barcode instead.", true, { label: 'Choose photo', fn: () => $('fileInput3').click() });
     }
   }
+  let scanSeq = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !$('scanner').hidden) stopScan(); }); // never leave the camera on in the background
   function stopScan() {
+    scanSeq++;
     try { controls && controls.stop(); } catch (e) {}
     controls = null;
     const v = $('video'); if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
@@ -183,34 +193,63 @@
     if (!bundledP) bundledP = fetch('lib/products.json?v=12.0').then(r => r.ok ? r.json() : {}).catch(() => ({}));
     return bundledP.then(m => m[normC(code)] || null);
   }
+  // every network call gets a time limit, so one stalled request can never freeze the scanner
+  class NetErr extends Error { constructor(kind, msg) { super(msg || kind); this.kind = kind; } }
+  async function fetchT(url, opts, ms) {
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tm = ac ? setTimeout(() => ac.abort(), ms || 9000) : null;
+    try { return await fetch(url, Object.assign({}, opts || {}, ac ? { signal: ac.signal } : {})); }
+    catch (e) { throw new NetErr(e && e.name === 'AbortError' ? 'timeout' : (navigator.onLine === false ? 'offline' : 'network'), e && e.message); }
+    finally { if (tm) clearTimeout(tm); }
+  }
+  async function fetchOffJson(url) {
+    const r = await fetchT(url, { credentials: 'omit' }, 9000);
+    if (r.status === 429) throw new NetErr('busy', 'HTTP 429');
+    if (r.status === 404) { try { return await r.json(); } catch (e) { return { status: 0 }; } }
+    if (!r.ok) throw new NetErr('busy', 'HTTP ' + r.status);
+    try { return JSON.parse(await r.text()); } catch (e) { throw new NetErr('busy', 'not JSON'); }
+  }
+  const NET_MSG = {
+    offline: "You're offline. Library items on Home still open; new barcodes need a connection.",
+    timeout: 'Open Food Facts is taking too long to answer. Try again in a moment.',
+    busy: 'Open Food Facts is busy right now. Wait a few seconds and try again.',
+    network: "Couldn't reach Open Food Facts. Check your connection and try again."
+  };
+  // warm the built-in library in the background so the first scan doesn't wait on it
+  window.addEventListener('load', () => { const go = () => bundled(''); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); });
   async function fetchProduct(code) {
     if (cache.has(code)) return cache.get(code);
     let j = null;
-    const bp = await bundled(code);
+    // don't let a slow download of the library hold up a lookup: give it 2.5 s, then go to Open Food Facts
+    const bp = await Promise.race([bundled(code), new Promise(r => setTimeout(() => r(null), 2500))]);
     if (bp) { j = { status: 1, code: bp.code || code, product: JSON.parse(JSON.stringify(bp)) }; cache.set(code, j); return j; }
     if (proxyOK !== false) {
       try {
-        const r = await fetch('api/product/' + code);
+        const r = await fetchT('api/product/' + code, null, 6000);
         if (r.ok && (r.headers.get('content-type') || '').includes('json')) { proxyOK = true; j = await r.json(); } else proxyOK = false;
       } catch (e) { proxyOK = false; }
     }
     if (!j) {
       const variants = [code]; if (code.length === 12) variants.push('0' + code); if (code.length === 13 && code[0] === '0') variants.push(code.slice(1));
       for (const c of variants) {
-        const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=${OFF_FIELDS}`);
-        j = await r.json(); if (j && j.status === 1 && j.product) { j.code = c; break; }
+        j = await fetchOffJson(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=${OFF_FIELDS}`);
+        if (j && j.status === 1 && j.product) { j.code = c; break; }
       }
     }
     if (j && j.status === 1) cache.set(code, j);
     return j;
   }
-  function loadImage(src) { return new Promise(res => { if (!src) return res(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
+  function loadImage(src, ms) { return new Promise(res => { if (!src) return res(null); const i = new Image(); let done = false; const fin = v => { if (!done) { done = true; res(v); } }; setTimeout(() => { if (!done) { i.src = ''; fin(null); } }, ms || 8000); i.crossOrigin = 'anonymous'; i.onload = () => fin(i); i.onerror = () => fin(null); i.src = src; }); }
   function bestImageUrl(p) { const u = p.image_front_url || p.image_url || p.image_front_small_url; return u ? u.replace(/\.(100|200|400)\.jpg$/, '.full.jpg') : null; }
 
+  let queued = null;
   async function lookup(code) {
-    if (busy) return; busy = true; closeSheet();
-    code = String(code).replace(/\D/g, '');
+    if (busy) { queued = code; return; } // a newer scan wins: run it as soon as the current one finishes
+    busy = true; closeSheet();
+    const rawCode = String(code);
+    code = rawCode.replace(/\D/g, '');
     try {
+      if (/[a-z]/i.test(rawCode) && code.length < 6) { setStatus('Barcodes are numbers only. Scan the code, choose a photo, or search by name.', true); return; }
       if (code.length < 6) { setStatus('That code looks too short. UPCs have 12 digits, EANs 13.', true); return; }
       setStatus('Looking up…');
       const j = await fetchProduct(code);
@@ -226,8 +265,14 @@
       await present(p, result, img);
       try { history.replaceState(null, '', '?code=' + p.code); } catch (e) {}
     } catch (e) {
-      console.error(e); setStatus(navigator.onLine === false ? "You're offline. Library items on Home still open; new barcodes need a connection." : 'Lookup failed (' + (e.message || e) + '). Check your connection.', true);
-    } finally { busy = false; }
+      console.error(e);
+      const kind = navigator.onLine === false ? 'offline' : (e && e.kind) || null;
+      const retry = { label: 'Try again', fn: () => lookup(code) };
+      setStatus(kind ? NET_MSG[kind] : "Something went wrong reading this product. Try again, or choose a photo of its ingredient list.", true, kind === 'offline' ? null : retry);
+    } finally {
+      busy = false;
+      if (queued != null) { const q = queued; queued = null; if (String(q).replace(/\D/g, '') !== code || !current) lookup(q); }
+    }
   }
   function openFood(id) {
     const f = XRayFoods.FOODS.find(x => x.id === id); if (!f) return;
@@ -376,6 +421,7 @@
     }));
     countUp($('scoreNum'), sc.score);
     if (sc.macros && sc.macros.ok) countUp($('macroNum'), sc.macros.score);
+    $('roughNote').hidden = !p._rough;
     renderIngredients(p, result); renderStores(p); syncSave(); $('heroHint').hidden = !(($('hero')._hits || []).length);
     if (over._re) { loadSimilar(); return; }
     haptic(20);
@@ -595,8 +641,19 @@
     b.onclick = () => { haptic(); openItem(it); };
     b.hidden = false;
   }
+  // Live similar/swaps cost ~15 Open Food Facts requests, and OFF rate-limits each device, so they only load
+  // once the person scrolls near them. Library and whole-food results use bundled data and load at once.
+  let simIO = null;
+  function whenNear(el) {
+    if (simIO) { simIO.disconnect(); simIO = null; }
+    return new Promise(res => {
+      if (!el || typeof IntersectionObserver === 'undefined') return res();
+      simIO = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { simIO.disconnect(); simIO = null; res(); } }, { rootMargin: '0px 0px 500px 0px' });
+      simIO.observe(el);
+    });
+  }
   async function loadSimilar() {
-    const my = ++simSeq, cur = current; $('swapCard').hidden = true; $('simCard').hidden = true; if (!cur) return;
+    const my = ++simSeq, cur = current; $('swapCard').hidden = true; $('simCard').hidden = true; if (simIO) { simIO.disconnect(); simIO = null; } if (!cur) return;
     try {
       const p = cur.p, curM = XRaySimilar.metrics(p, cur.sc); let data = null;
       if (p._whole) {
@@ -609,6 +666,8 @@
           const items = ent.items.map(x => Object.assign({}, x));
           data = { cur: curM, similar: items.filter(x => x.kind === 'sim').slice(0, 6), pool: items.filter(x => x.kind === 'swap'), ready: true, src: 'Real Open Food Facts products · scored with the same rubric' };
         } else {
+          await whenNear($('simSentinel'));
+          if (my !== simSeq || current !== cur) return;
           $('simCard').hidden = false; $('simRow').innerHTML = '<p class="simload">Finding similar products…</p>';
           const r = await XRaySimilar.build(p, curM, XRayProfile.effective(), { XRay, XRayScore });
           data = { cur: curM, similar: r.similar, pool: r.pool || [], ready: true, src: 'Real Open Food Facts products in the same category · scored with the same rubric' };
@@ -1022,17 +1081,21 @@
     b = b.map(x => String(x).replace(/^[a-z]{2}:/, '').trim()).filter(Boolean)[0] || '';
     return b.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   }
+  // the search host reads Lucene-style syntax (field:value, AND, quotes...). Plain words only, so "oreo:" or "coke AND" can't break a search.
+  const plainQuery = q => String(q).replace(/[+\-!(){}\[\]^"~*?:\\/&|<>=]+/g, ' ').replace(/\b(AND|OR|NOT|TO)\b/g, m => m.toLowerCase()).replace(/\s+/g, ' ').trim();
   async function offSearch(q) {
+    q = plainQuery(q); if (!q) return [];
     const u = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=50&langs=en&fields=code,product_name,product_name_en,brands,image_front_small_url,unique_scans_n,ingredients_n,completeness`;
     // the search host sometimes 302s to an HTML page; retry a few times until JSON comes back
     let j = null, err = null;
-    for (let a = 0; a < 4 && !j; a++) {
+    for (let a = 0; a < 3 && !j; a++) {
       if (a) await new Promise(res => setTimeout(res, 450 * a));
       try {
-        const r = await fetch(u, { credentials: 'omit', cache: a ? 'no-store' : 'default' });
+        const r = await fetchT(u, { credentials: 'omit', cache: a ? 'no-store' : 'default' }, 8000);
+        if (r.status === 429) throw new NetErr('busy', 'HTTP 429');
         if (!r.ok || r.redirected) throw new Error('HTTP ' + r.status);
         j = JSON.parse(await r.text());
-      } catch (e) { err = e; j = null; }
+      } catch (e) { err = e; j = null; if (e && (e.kind === 'offline' || e.kind === 'busy')) break; }
     }
     if (!j) throw err || new Error('search failed');
     let all = (j.hits || []).filter(h => h.code && (h.product_name || h.product_name_en));
@@ -1059,7 +1122,7 @@
     }
     const h2 = document.createElement('div'); h2.className = 'rsec'; h2.textContent = 'PRODUCTS'; resEl.appendChild(h2);
     if (state === 'loading') { const d = document.createElement('div'); d.className = 'rnote'; d.innerHTML = '<span class="spinner"></span>Searching…'; resEl.appendChild(d); }
-    else if (state === 'error') { const d = document.createElement('div'); d.className = 'rnote'; d.textContent = 'Search is busy right now. Scan the barcode instead.'; resEl.appendChild(d); }
+    else if (state === 'error') { const d = document.createElement('div'); d.className = 'rnote'; d.textContent = navigator.onLine === false ? "You're offline. Search needs a connection." : "Search didn't answer. Try again in a moment, or scan the barcode."; resEl.appendChild(d); }
     else if (!prods.length) { const d = document.createElement('div'); d.className = 'rnote'; d.textContent = 'No products found. Try the brand name, or scan it.'; resEl.appendChild(d); }
     else prods.forEach(p => {
       const img = p.image_front_small_url ? `<img src="${p.image_front_small_url.replace(/"/g, '')}" alt="" loading="lazy">` : '<span class="em">🧾</span>';
@@ -1223,7 +1286,7 @@
   // deep links: ?code=, ?food=, ?p=<library key|barcode|food>, #/p/<...>. A shared link never shows setup first.
   let want = null;
   const hp = (location.hash.match(/^#\/?p\/([\w-]+)/) || [])[1], pk = qs.get('p') || hp;
-  const libKey = k => XRayRender.loadLib().then(j => j && j[k]);
+  const libKey = k => XRayRender.loadLib().then(j => (j && Object.prototype.hasOwnProperty.call(j, k)) ? j[k] : null);
   if (qs.get('s')) { entry = 'share'; XRayStats.track('shared_link_open'); }
   if (qs.get('food')) want = () => openFood(qs.get('food'));
   else if (qs.get('code')) want = () => { $('codeInput').value = qs.get('code'); lookup(qs.get('code')); };

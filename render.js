@@ -410,7 +410,7 @@
     ctx.save(); ctx.globalAlpha = 1; lockup(ctx, W / 2, fy, 58, '#ffffff'); ctx.restore();
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.font = `400 22px ${SANS}`; ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    const src = product._whole ? 'Typical composition · USDA' : product._fromLabel ? 'Estimate from your label · not medical advice' : 'Estimate · not medical advice · Open Food Facts';
+    const src = product._whole ? 'Typical composition · USDA' : product._rough ? 'Rough estimate · source data may be incomplete · Open Food Facts' : product._fromLabel ? 'Estimate from your label · not medical advice' : 'Estimate · not medical advice · Open Food Facts';
     ctx.fillText(src, W / 2, 1322);
   }
 
@@ -582,7 +582,7 @@
       ctx.fillStyle = T[0]; roundRect(ctx, x, yC - 33, cw2[i], 66, 33); ctx.fill(); ctx.fillStyle = T[1]; ctx.fillText(r.text, x + cw2[i] / 2, yC + 1); x += cw2[i] + cg;
     });
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#A39886'; ctx.font = `400 28px ${FRED}`; ctx.fillText('Estimate · not medical advice', SW / 2, SH - 104);
+    ctx.fillStyle = '#A39886'; ctx.font = `400 28px ${FRED}`; ctx.fillText(opt.product && opt.product._rough ? 'Rough estimate · source data may be incomplete' : 'Estimate · not medical advice', SW / 2, SH - 104);
     ctx.fillStyle = INK; ctx.font = `600 34px ${FRED}`; ctx.fillText(opt.url || 'alexmarkop7.github.io/Ingredient-xray', SW / 2, SH - 56);
     return canvas;
   }
